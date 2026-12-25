@@ -19454,6 +19454,11 @@
                                             "minimum": 0,
                                             "maximum": 9007199254740991
                                           },
+                                          "heldBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
                                           "cpuCores": {
                                             "type": "number",
                                             "minimum": 0
@@ -19479,6 +19484,11 @@
                                           "maximum": 9007199254740991
                                         },
                                         "residentBytes": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "heldBytes": {
                                           "type": "integer",
                                           "minimum": 0,
                                           "maximum": 9007199254740991
@@ -19524,6 +19534,11 @@
                                             "maximum": 9007199254740991
                                           },
                                           "residentBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "heldBytes": {
                                             "type": "integer",
                                             "minimum": 0,
                                             "maximum": 9007199254740991
@@ -20190,6 +20205,64 @@
                             "type": "integer",
                             "exclusiveMinimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "overAsk": {
+                            "type": "object",
+                            "properties": {
+                              "memory": {
+                                "type": "object",
+                                "properties": {
+                                  "times": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "heldBytes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "footprint": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "overMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "times",
+                                  "heldBytes",
+                                  "overMs"
+                                ]
+                              },
+                              "processors": {
+                                "type": "object",
+                                "properties": {
+                                  "times": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "used": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "overMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "times",
+                                  "used",
+                                  "overMs"
+                                ]
+                              }
+                            }
                           }
                         },
                         "required": [
@@ -109346,6 +109419,11 @@
                                                 "minimum": 0,
                                                 "maximum": 9007199254740991
                                               },
+                                              "heldBytes": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
                                               "cpuCores": {
                                                 "type": "number",
                                                 "minimum": 0
@@ -109371,6 +109449,11 @@
                                               "maximum": 9007199254740991
                                             },
                                             "residentBytes": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "heldBytes": {
                                               "type": "integer",
                                               "minimum": 0,
                                               "maximum": 9007199254740991
@@ -109416,6 +109499,11 @@
                                                 "maximum": 9007199254740991
                                               },
                                               "residentBytes": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "heldBytes": {
                                                 "type": "integer",
                                                 "minimum": 0,
                                                 "maximum": 9007199254740991
@@ -210218,6 +210306,11 @@
                                             "minimum": 0,
                                             "maximum": 9007199254740991
                                           },
+                                          "heldBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
                                           "cpuCores": {
                                             "type": "number",
                                             "minimum": 0
@@ -210243,6 +210336,11 @@
                                           "maximum": 9007199254740991
                                         },
                                         "residentBytes": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "heldBytes": {
                                           "type": "integer",
                                           "minimum": 0,
                                           "maximum": 9007199254740991
@@ -210288,6 +210386,11 @@
                                             "maximum": 9007199254740991
                                           },
                                           "residentBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "heldBytes": {
                                             "type": "integer",
                                             "minimum": 0,
                                             "maximum": 9007199254740991
@@ -210954,6 +211057,64 @@
                             "type": "integer",
                             "exclusiveMinimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "overAsk": {
+                            "type": "object",
+                            "properties": {
+                              "memory": {
+                                "type": "object",
+                                "properties": {
+                                  "times": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "heldBytes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "footprint": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "overMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "times",
+                                  "heldBytes",
+                                  "overMs"
+                                ]
+                              },
+                              "processors": {
+                                "type": "object",
+                                "properties": {
+                                  "times": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "used": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "overMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "times",
+                                  "used",
+                                  "overMs"
+                                ]
+                              }
+                            }
                           }
                         },
                         "required": [
@@ -219085,6 +219246,51 @@
           },
           "required": [
             "delivered"
+          ]
+        }
+      },
+      "inf:session:background": {
+        "effect": "change",
+        "request": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "task": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "stay": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "orderId",
+                "task"
+              ]
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "moved": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "moved"
           ]
         }
       },
@@ -234399,6 +234605,64 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "overAsk": {
+                    "type": "object",
+                    "properties": {
+                      "memory": {
+                        "type": "object",
+                        "properties": {
+                          "times": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "heldBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "footprint": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "overMs": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "times",
+                          "heldBytes",
+                          "overMs"
+                        ]
+                      },
+                      "processors": {
+                        "type": "object",
+                        "properties": {
+                          "times": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "used": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "overMs": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "times",
+                          "used",
+                          "overMs"
+                        ]
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -234591,6 +234855,10 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "peakFootprint": {
+                    "type": "boolean",
+                    "const": true
                   },
                   "readings": {
                     "type": "integer",
@@ -235872,6 +236140,11 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991
                               },
+                              "heldBytes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
                               "cpuCores": {
                                 "type": "number",
                                 "minimum": 0
@@ -235897,6 +236170,11 @@
                               "maximum": 9007199254740991
                             },
                             "residentBytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "heldBytes": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
@@ -235942,6 +236220,11 @@
                                 "maximum": 9007199254740991
                               },
                               "residentBytes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "heldBytes": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 9007199254740991
