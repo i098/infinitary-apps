@@ -19425,6 +19425,19 @@
                                 "freeBytes"
                               ]
                             },
+                            "graphics": {
+                              "type": "object",
+                              "properties": {
+                                "busyFraction": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "required": [
+                                "busyFraction"
+                              ]
+                            },
                             "processes": {
                               "oneOf": [
                                 {
@@ -19463,6 +19476,11 @@
                                             "type": "number",
                                             "minimum": 0
                                           },
+                                          "graphicsFraction": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
                                           "taskId": {
                                             "type": "string",
                                             "minLength": 1
@@ -19496,6 +19514,11 @@
                                         "cpuCores": {
                                           "type": "number",
                                           "minimum": 0
+                                        },
+                                        "graphicsFraction": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
                                         }
                                       },
                                       "required": [
@@ -20263,6 +20286,31 @@
                                 ]
                               }
                             }
+                          },
+                          "fillsGraphics": {
+                            "type": "object",
+                            "properties": {
+                              "busyFraction": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "runPart": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "overMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "busyFraction",
+                              "runPart",
+                              "overMs"
+                            ]
                           }
                         },
                         "required": [
@@ -109390,6 +109438,19 @@
                                     "freeBytes"
                                   ]
                                 },
+                                "graphics": {
+                                  "type": "object",
+                                  "properties": {
+                                    "busyFraction": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "busyFraction"
+                                  ]
+                                },
                                 "processes": {
                                   "oneOf": [
                                     {
@@ -109428,6 +109489,11 @@
                                                 "type": "number",
                                                 "minimum": 0
                                               },
+                                              "graphicsFraction": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 1
+                                              },
                                               "taskId": {
                                                 "type": "string",
                                                 "minLength": 1
@@ -109461,6 +109527,11 @@
                                             "cpuCores": {
                                               "type": "number",
                                               "minimum": 0
+                                            },
+                                            "graphicsFraction": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
                                             }
                                           },
                                           "required": [
@@ -210277,6 +210348,19 @@
                                 "freeBytes"
                               ]
                             },
+                            "graphics": {
+                              "type": "object",
+                              "properties": {
+                                "busyFraction": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "required": [
+                                "busyFraction"
+                              ]
+                            },
                             "processes": {
                               "oneOf": [
                                 {
@@ -210315,6 +210399,11 @@
                                             "type": "number",
                                             "minimum": 0
                                           },
+                                          "graphicsFraction": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
                                           "taskId": {
                                             "type": "string",
                                             "minLength": 1
@@ -210348,6 +210437,11 @@
                                         "cpuCores": {
                                           "type": "number",
                                           "minimum": 0
+                                        },
+                                        "graphicsFraction": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
                                         }
                                       },
                                       "required": [
@@ -211115,6 +211209,31 @@
                                 ]
                               }
                             }
+                          },
+                          "fillsGraphics": {
+                            "type": "object",
+                            "properties": {
+                              "busyFraction": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "runPart": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "overMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "busyFraction",
+                              "runPart",
+                              "overMs"
+                            ]
                           }
                         },
                         "required": [
@@ -234663,6 +234782,31 @@
                         ]
                       }
                     }
+                  },
+                  "fillsGraphics": {
+                    "type": "object",
+                    "properties": {
+                      "busyFraction": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "runPart": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "overMs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "busyFraction",
+                      "runPart",
+                      "overMs"
+                    ]
                   }
                 },
                 "required": [
@@ -236111,6 +236255,19 @@
                     "freeBytes"
                   ]
                 },
+                "graphics": {
+                  "type": "object",
+                  "properties": {
+                    "busyFraction": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "busyFraction"
+                  ]
+                },
                 "processes": {
                   "oneOf": [
                     {
@@ -236149,6 +236306,11 @@
                                 "type": "number",
                                 "minimum": 0
                               },
+                              "graphicsFraction": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
                               "taskId": {
                                 "type": "string",
                                 "minLength": 1
@@ -236182,6 +236344,11 @@
                             "cpuCores": {
                               "type": "number",
                               "minimum": 0
+                            },
+                            "graphicsFraction": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
                             }
                           },
                           "required": [

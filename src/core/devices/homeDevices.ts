@@ -65,6 +65,7 @@ import {
 import { fseventsdFixture, fseventsdSampler, readFseventsd } from "../placed/fseventsdReading";
 import { type ProgramMemory, readLargestPrograms } from "../placed/largestPrograms";
 import { LoadLine } from "../placed/loadLine";
+import { readGraphicsBusy } from "../placed/macGraphics";
 import { placesDueOn, placesHeld, takesPlaces } from "../placed/movedPlaces";
 import type { PlacedSessions } from "../placed/placedSessions";
 import { physicalComputerId } from "../placed/placementFacts";
@@ -373,6 +374,7 @@ export async function startHomeDevices(options: {
             withAutomatic(readFseventsd, () => readAutoRestart(fseventsdHelperPath(host.app))),
           ),
     processes: readProcessPass,
+    graphics: readGraphicsBusy,
     disk: {
       pauses: diskPausesAt(paths.userData),
       discovery: host.diskDiscovery,
