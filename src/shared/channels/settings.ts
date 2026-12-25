@@ -5,6 +5,7 @@ import { appCostLimitViewSchema, costLimitSchema } from "../costLimit";
 import { dictationSettingsSchema } from "../dictation";
 import { hookFileTextSchema, hooksChangeSchema, hooksViewSchema } from "../hooks";
 import { imageGenerationRowSchema, imageGenerationViewSchema } from "../imageGeneration";
+import { shareItemSchema, shareStartSchema } from "../listingShare";
 import { managedPolicySchema } from "../managedPolicy";
 import {
   outputReportAnswerSchema,
@@ -434,6 +435,14 @@ export const settingsChannels = {
     reach: "views",
     request: z.tuple([z.string()]),
     response: z.array(runbookViewSchema),
+  },
+  /** Share on a panel or runbook of the captain's own (docs/listing-share.md, "Where it starts"). */
+  "inf:settings:share": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([shareItemSchema]),
+    response: shareStartSchema,
   },
   /** Settings, General's Crew actions row (docs/managed-policy.md, "Approval modes"). */
   "inf:settings:crew-actions:get": {

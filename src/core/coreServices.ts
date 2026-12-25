@@ -260,6 +260,10 @@ export type CoreServices = {
   removePanel: (id: string, confirmed?: OffPanel) => Promise<PanelRemoveAnswer>;
   /** Removes an added runbook through the installer's queue, as the first mate's remove does (`inf:settings:runbooks:remove`). */
   removeRunbook: (id: string) => Promise<string>;
+  /** Starts, or finds, the task that prepares one of the captain's own panels or runbooks for others (`inf:settings:share`). */
+  startShare: (
+    item: import("@shared/listingShare").ShareItem,
+  ) => Promise<import("@shared/listingShare").ShareStart>;
   /** What the window did with each panel, as it last said (`inf:plugins:personal:mounts`). */
   panelMounts: PanelMountsHolder;
   /**

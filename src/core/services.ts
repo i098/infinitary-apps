@@ -51,6 +51,8 @@ import { directionYeses } from "./integrations/directionYeses";
 import { startHomeIntegrations } from "./integrations/homeIntegrations";
 import { startHomeSavedOutsideData } from "./integrations/homeSavedOutsideData";
 import { startHomeKnowledge } from "./knowledge/homeKnowledge";
+import { startShare } from "./listings/shareFromApp";
+import { homeShareHost } from "./listings/shareHost";
 import { SETTINGS_READ_GAP_TICKS } from "./models/accountStore";
 import { startHomeObserve } from "./observe/homeObserve";
 import { CardDrafts } from "./orchestrator/cardDrafts";
@@ -825,6 +827,18 @@ export async function createServices(
     timeline,
     githubGateway,
   });
+  // What the share command and Settings' Share reach (docs/listing-share.md).
+  const shareHost = homeShareHost({
+    paths,
+    workspaceDir: paths.personalWorkspaceDir,
+    builtinRunbooksDir: join(runbookSource, "resources/runbooks"),
+    runbooks,
+    forgeSignIns,
+    accountForge: forges.accountForge,
+    githubGateway,
+    held: feedbackHost.held,
+    now: ticker.now,
+  });
   // A call's voice reads the card in front with its picks, so a change to its draft reaches the call too.
   let draftChanged = () => {};
   const cardDrafts = new CardDrafts(db, (draft) => {
@@ -931,6 +945,7 @@ export async function createServices(
     crewApproval,
     taskCommands,
     feedback: feedbackHost,
+    share: shareHost,
     leftBehind,
     loadLine,
     loadScheduler,
@@ -1571,6 +1586,8 @@ export async function createServices(
     personal,
     removePanel,
     removeRunbook,
+    startShare: (item) =>
+      startShare(item, { items: shareHost.items, runbooks, tasks, intake: supervisor.intake }),
     panelMounts,
     get browsers() {
       return readBrowsers();
