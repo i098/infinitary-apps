@@ -7529,12 +7529,12 @@ settingsPanelsProjectPolicy
 settingsPanelsProjectWaiting	commit	
 settingsPanelsProjects		
 settingsPanelsProjectsLegend	title	
-settingsPanelsProjectsOf	title	
 settingsPanelsReset		
 settingsPanelsResetConfirm		
 settingsPanelsRightBottom		
 settingsPanelsRightRail		
 settingsPanelsRightTop		
+settingsPanelsRowActions	title	
 settingsPanelsRunbookOnly		
 settingsPanelsRunbooks		
 settingsPanelsShow	title	
