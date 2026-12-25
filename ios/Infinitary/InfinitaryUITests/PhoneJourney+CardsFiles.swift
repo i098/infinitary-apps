@@ -101,6 +101,20 @@ extension PhoneJourney {
         picture("card-file-viewer")
         let shownCopy = try await copies()
         XCTAssertTrue(shownCopy.contains { $0.hasSuffix("/harbour-launch-window.pdf") }, "No copy under its name")
+        // Diagnostic branch only.
+        try await diagOutside("cards-files", rounds: 1, popover: app.otherElements["ActivityListView"],
+            tapAt: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)),
+            spots: {
+                let window = app.windows.firstMatch
+                return [DiagSpot(name: "on the page", point: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))]
+            },
+            under: { "viewer \(viewerClose.exists), words \(page.exists ? "\(page.frame)" : "not drawn")" },
+            open: {
+                if !viewerClose.exists { tapOnPhone(pdf.buttons["card-file-open"]); XCTAssertTrue(viewerClose.waitForPresence(timeout: 45)); _ = page.waitForPresence(timeout: 20) }
+                let share = app.buttons["Share"].firstMatch
+                XCTAssertTrue(share.waitForPresence(timeout: 10))
+                tapOnPhone(whereSteady: share, in: app)
+            })
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(whereSteady: share, in: app)

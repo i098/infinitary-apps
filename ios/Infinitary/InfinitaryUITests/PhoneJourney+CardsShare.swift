@@ -62,6 +62,22 @@ extension PhoneJourney {
         XCTAssertTrue(activity.waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.buttons["share-close"].exists, "The tap that closed the system's share sheet closed Share too\n\(app.debugDescription)")
         XCTAssertTrue(app.staticTexts["share-link-url"].waitForPresence(timeout: 10), app.debugDescription)
+        // Diagnostic branch only: Copy link brings the system's share popover up again here.
+        let copy = app.buttons["share-copy"]
+        XCTAssertTrue(copy.waitForPresence(timeout: 20))
+        for _ in 0..<4 where !copy.isHittable { app.scrollViews.containing(.any, identifier: "share-sheet").firstMatch.swipeUp(velocity: .slow) }
+        try await diagOutside("cards-share", popover: activity, tapAt: margin,
+            spots: {
+                [DiagSpot(name: "across Share's margin to the left", point: margin, by: CGVector(dx: -20, dy: 0)),
+                 DiagSpot(name: "across Share's margin to the right", point: margin, by: CGVector(dx: 20, dy: 0))]
+            },
+            under: { "Share \(app.buttons["share-close"].exists), Copy link \(copy.exists ? "\(copy.frame)" : "not drawn")" },
+            open: {
+                if !app.buttons["share-close"].exists { openShare(menu) }
+                XCTAssertTrue(copy.waitForPresence(timeout: 20))
+                for _ in 0..<4 where !copy.isHittable { app.scrollViews.containing(.any, identifier: "share-sheet").firstMatch.swipeUp(velocity: .slow) }
+                tapOnPhone(copy)
+            })
         let opened = try await home("share-card-links", method: "GET")
         XCTAssertEqual(opened["open"] as? Int, 1, "The computer holds no open link after Create link")
         XCTAssertEqual(opened["versions"] as? [Int], [1])

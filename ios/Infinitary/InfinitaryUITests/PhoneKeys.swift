@@ -1,4 +1,5 @@
 import XCTest
+import notify
 
 /// INF-82: a live, run-long log subscription can omit registrations after a relaunch.
 /// Start a fresh observer before launch, so launch-time and attachment-time records are both covered.
@@ -258,4 +259,46 @@ final class PhoneHomeReply: @unchecked Sendable {
 @MainActor func doubleTapOnPhone(_ element: XCUIElement) {
     waitForSteadyTarget(element)
     element.doubleTap()
+}
+
+/// Diagnostic branch only: closes `popover` by a plain tap and by the 20-point drag, with SpringBoard running and paused.
+struct DiagSpot { let name: String; let point: XCUICoordinate; var by = CGVector(dx: 0, dy: 20) }
+
+extension PhoneJourney {
+    func diagOutside(_ part: String, rounds: Int = 2, popover: XCUIElement, tapAt: XCUICoordinate, spots: () -> [DiagSpot],
+                     under: () -> String, open: () -> Void) async throws {
+        var token: Int32 = 0
+        notify_register_check("com.getinfinitary.diag.outside", &token)
+        let drags: [(String, UInt64, UInt64)] = [("no pause", 0, 0), ("paused across the lift", 420, 700), ("paused from the touch-down", 0, 260)]
+        let taps: [(String, UInt64, UInt64)] = [("paused across the lift", 25, 285), ("paused from the touch-down", 0, 260)]
+        let settled = under()
+        print("DIAG \(part) under before: \(settled)")
+        if !popover.exists { open() }
+        XCTAssertTrue(popover.waitForPresence(timeout: 20))
+        print("DIAG \(part) popover \(popover.frame), a Popover element \(app.descendants(matching: .popover).firstMatch.exists), touch \(tapAt.screenPoint)")
+        var seen: [String] = []
+        for round in 1...rounds {
+            var variants: [(name: String, from: UInt64, to: UInt64, spot: DiagSpot?)] = taps.map { ("plain tap, \($0.0)", $0.1, $0.2, nil) }
+            for spot in spots() { variants += drags.map { ("drag \(spot.name), \($0.0)", $0.1, $0.2, spot) } }
+            for variant in variants {
+                if !popover.exists { open() }
+                XCTAssertTrue(popover.waitForPresence(timeout: 20), "The popover must open again")
+                try await Task.sleep(for: .milliseconds(900))
+                if round == 1, variant.from == 0, variant.to == 0 { picture("diag-\(part)-open") }
+                notify_set_state(token, 1 << 40 | variant.to << 16 | variant.from)
+                if let spot = variant.spot {
+                    spot.point.press(forDuration: 0.05, thenDragTo: spot.point.withOffset(spot.by),
+                                     withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.3)
+                } else { tapAt.tap() }
+                notify_set_state(token, 0)
+                let closed = popover.waitForAbsence(timeout: 3)
+                try await Task.sleep(for: .milliseconds(700))
+                let now = closed ? under() : "not read"
+                seen.append("\(part) round \(round) \(variant.name): popover \(closed ? "closed" : "STAYED OPEN"), under it \(closed ? (now == settled ? "unchanged" : "CHANGED to \(now)") : now)")
+                print("DIAG \(seen.last ?? "")")
+                if round == 1, variant.spot != nil, variant.to == 0 { picture("diag-\(part)-after-\(variant.name)") }
+            }
+        }
+        if popover.exists { tapAt.tap(); _ = popover.waitForAbsence(timeout: 5) }
+    }
 }
