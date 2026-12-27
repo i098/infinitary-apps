@@ -18,6 +18,17 @@ import { type CustomConnectionCandidate, customModelFingerprint } from "./custom
 import { type CustomApiTransport, createCustomApiTransport } from "./customApiTransport";
 
 const wire = vi.hoisted(() => ({ pinned: [] as string[], codes: [] as (string | undefined)[] }));
+const contexts = vi.hoisted(() => ({ built: 0 }));
+vi.mock("node:tls", async (importOriginal) => {
+  const native = await importOriginal<typeof import("node:tls")>();
+  return {
+    ...native,
+    createSecureContext: (...args: Parameters<typeof native.createSecureContext>) => {
+      contexts.built += 1;
+      return native.createSecureContext(...args);
+    },
+  };
+});
 // Policy still validates/pins a private address. Only this test's socket
 // connector substitutes loopback so no fixture reaches an actual private host.
 // Host/SNI, TLS roots, hostname, chain and expiry verification are untouched.
@@ -149,6 +160,11 @@ it("keeps actual TLS trust scoped with normal hostname, chain and expiry validat
   expect(await (await trusted.request("models")).json()).toEqual({
     data: [{ id: "synthetic-model" }],
   });
+  const built = contexts.built;
+  const reused = client(base, approval());
+  await expect(reused.request("models")).resolves.toBeDefined();
+  await expect(reused.request("models")).resolves.toBeDefined();
+  expect(contexts.built - built).toBe(1);
   await expect(client(base).request("models")).rejects.toMatchObject({ category: "certificate" });
   await expect(client(base, approval(otherCa)).request("models")).rejects.toMatchObject({
     category: "certificate",

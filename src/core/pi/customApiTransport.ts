@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { type ClientRequest, request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
-import { rootCertificates } from "node:tls";
+import { createSecureContext, rootCertificates } from "node:tls";
 import { type AssistantMessage, isContextOverflow } from "@earendil-works/pi-ai";
 import { CUSTOM_API_REASON_MAX } from "@shared/customApi";
 import {
@@ -190,6 +190,12 @@ export function createCustomApiTransport(
     ...normalRoots,
     ...approvedCustomApiCertificates(options.certificates, destination.mode),
   ];
+  // One trust context for every connection this transport opens; building it
+  // again per request copies the whole root store on the main thread.
+  const secureContext =
+    new URL(destination.baseUrl).protocol === "https:"
+      ? createSecureContext({ ca: roots })
+      : undefined;
   const token =
     options.credential.kind === "command" ? customApiToken(options.credential.settings) : undefined;
   let key: string | undefined;
@@ -303,7 +309,7 @@ export function createCustomApiTransport(
             ...(addresses.length > 1 ? { autoSelectFamily: true } : { family: isIP(address) }),
             // Never process NODE_EXTRA_CA_CERTS as a connection-specific approval.
             // Explicit normal roots also avoid ambient global-agent trust changes.
-            ...(url.protocol === "https:" ? { ca: roots, rejectUnauthorized: true } : {}),
+            ...(secureContext ? { secureContext, rejectUnauthorized: true } : {}),
             lookup: (_hostname, lookupOptions, callback) => {
               // No second DNS resolution between validation and connect.
               if (lookupOptions.all) {

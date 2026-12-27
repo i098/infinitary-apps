@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "less-main-thread-pausing",
+      "kind": "fix",
+      "area": "other",
+      "title": "The app pauses less while tasks run and custom API connections are used",
+      "body": "The app no longer rereads the memory files of finished tasks every five seconds, and a custom API connection no longer rebuilds its trusted certificate list for every request. The window responds sooner to clicks and typing while these tasks run.",
+      "noPicture": "No screen changes: the window responds sooner to clicks and typing.",
+      "noDocsSite": "This changes how quickly existing views respond, not what any page says or shows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
