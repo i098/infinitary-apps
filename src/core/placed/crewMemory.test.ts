@@ -31,9 +31,13 @@ function watch(programs: CrewProgram[], oomd: string[] = []) {
   const clock = { now: 1_000_000 };
   const kept: unknown[] = [];
   const asked: string[][] = [];
+  const reads: string[] = [];
   const memory = new CrewMemory({
     files: {
-      read: (path) => files.get(path),
+      read: (path) => {
+        reads.push(path);
+        return files.get(path);
+      },
       folders: (path) =>
         path === CREW
           ? [
@@ -55,10 +59,25 @@ function watch(programs: CrewProgram[], oomd: string[] = []) {
     },
     onEvent: (event) => kept.push(event),
   });
-  return { memory, files, clock, kept, asked };
+  return { memory, files, clock, kept, asked, reads };
 }
 
 describe("the crew's memory watch", () => {
+  it("does not reread an emptied slice whose task has no launched program", async () => {
+    const { memory, files, clock, reads } = watch([]);
+    const task = `${CREW}/infinitary-crew-fxold.slice`;
+    files.set(`${CREW}/memory.events`, events(0));
+    files.set(`${task}/memory.events`, events(0, 1));
+    files.set(`${task}/memory.pressure`, pressure("0.00", 0));
+    files.set(`${task}/memory.current`, "0\n");
+    await memory.look();
+    expect(reads).toContain(`${task}/memory.events`);
+    reads.length = 0;
+    clock.now += 5_000;
+    await memory.look();
+    expect(reads).not.toContain(`${task}/memory.events`);
+  });
+
   it("tells a task held at the ceiling once for the stretch it is held", async () => {
     const hog: CrewProgram = {
       owner: "fxheld",

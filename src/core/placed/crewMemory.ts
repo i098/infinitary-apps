@@ -158,7 +158,7 @@ export class CrewMemory {
     };
   }
 
-  /** One look at every group's files; settles once the journal has answered for scopes that ended. */
+  /** One look at every active group's files, and any unseen slice; settles once the journal has answered for scopes that ended. */
   async look(): Promise<void> {
     const groups = (this.options.groups ?? crewGroups)();
     if (groups.kind !== "on") return;
@@ -186,22 +186,24 @@ export class CrewMemory {
     const high = memoryEvent(read(join(groups.crewFolder, "memory.events")), "high");
     const crewHeld = this.crewHigh !== undefined && high > this.crewHigh;
     this.crewHigh = high;
+    const activeOwners = new Set(launched.map((program) => program.owner));
     for (const name of this.files.folders(groups.crewFolder)) {
       if (!name.endsWith(".slice")) continue;
+      const owner = ownerOfSlice(name, this.owners);
+      const before = this.slices.get(name);
+      // The person's systemd keeps an emptied task slice and its counts until
+      // they log out. Every slice is read once at the first look, its task
+      // known or not, so what it held before the app restarted is never news;
+      // after that a slice is read again only while one of its task's
+      // programs is launched, because an emptied slice counts no new stop.
+      if (before && (owner === undefined || !activeOwners.has(owner))) continue;
       const folder = join(groups.crewFolder, name);
       const look: TaskLook = {
         kills: memoryEvent(read(join(folder, "memory.events")), "oom_kill"),
         stalled: stalledUs(read(join(folder, "memory.pressure"))),
         memory: wholeNumber(read(join(folder, "memory.current"))),
       };
-      const before = this.slices.get(name);
       this.slices.set(name, look);
-      // The person's systemd keeps an emptied task slice and its counts until
-      // they log out, so every slice is read from the first look on, its task
-      // known or not: what one held when this watch began, such as stops
-      // before the app restarted, is never news. A slice first seen later
-      // counts every stop it holds.
-      const owner = ownerOfSlice(name, this.owners);
       if (owner === undefined) continue;
       const kills = look.kills - (before?.kills ?? (this.looked ? 0 : look.kills));
       const own = launched.filter((program) => program.owner === owner);
