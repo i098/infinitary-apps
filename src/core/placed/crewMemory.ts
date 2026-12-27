@@ -158,7 +158,6 @@ export class CrewMemory {
     };
   }
 
-  /** One look at every active group's files, and any unseen slice; settles once the journal has answered for scopes that ended. */
   async look(): Promise<void> {
     const groups = (this.options.groups ?? crewGroups)();
     if (groups.kind !== "on") return;
@@ -191,11 +190,6 @@ export class CrewMemory {
       if (!name.endsWith(".slice")) continue;
       const owner = ownerOfSlice(name, this.owners);
       const before = this.slices.get(name);
-      // The person's systemd keeps an emptied task slice and its counts until
-      // they log out. Every slice is read once at the first look, its task
-      // known or not, so what it held before the app restarted is never news;
-      // after that a slice is read again only while one of its task's
-      // programs is launched, because an emptied slice counts no new stop.
       if (before && (owner === undefined || !activeOwners.has(owner))) continue;
       const folder = join(groups.crewFolder, name);
       const look: TaskLook = {

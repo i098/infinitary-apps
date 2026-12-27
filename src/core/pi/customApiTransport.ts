@@ -190,8 +190,6 @@ export function createCustomApiTransport(
     ...normalRoots,
     ...approvedCustomApiCertificates(options.certificates, destination.mode),
   ];
-  // One trust context for every connection this transport opens; building it
-  // again per request copies the whole root store on the main thread.
   const secureContext =
     new URL(destination.baseUrl).protocol === "https:"
       ? createSecureContext({ ca: roots })
