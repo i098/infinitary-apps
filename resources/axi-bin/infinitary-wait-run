@@ -97,9 +97,11 @@ case "$timeout_raw" in
     fail "--timeout must be a positive integer number of seconds"
     ;;
 esac
-if [ "$timeout_raw" -lt 1 ] || [ "$timeout_raw" -gt "$WAIT_MAX_TIMEOUT_SECONDS" ]; then
+timeout_seconds=$((10#$timeout_raw))
+if [ "$timeout_seconds" -lt 1 ] || [ "$timeout_seconds" -gt "$WAIT_MAX_TIMEOUT_SECONDS" ]; then
   fail "--timeout must be between 1 and ${WAIT_MAX_TIMEOUT_SECONDS} seconds"
 fi
+timeout_raw="$timeout_seconds"
 
 if ! awk -v v="$interval_raw" 'BEGIN { exit !(v ~ /^[0-9]+(\.[0-9]+)?$/ && v + 0 > 0 && v + 0 <= 60) }'; then
   fail "--interval must be a positive number up to 60 seconds"
@@ -129,6 +131,18 @@ now_ms() {
     frac="${frac}000"
     printf '%s%s\n' "$s" "${frac:0:3}"
     return
+  fi
+  if command -v perl >/dev/null 2>&1; then
+    local mono_ms
+    if mono_ms=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e 'printf "%d\n", clock_gettime(CLOCK_MONOTONIC) * 1000' 2>/dev/null); then
+      case "$mono_ms" in
+        '' | *[!0-9]*) ;;
+        *)
+          printf '%s\n' "$mono_ms"
+          return
+          ;;
+      esac
+    fi
   fi
   printf '%s000\n' "$(date +%s)"
 }

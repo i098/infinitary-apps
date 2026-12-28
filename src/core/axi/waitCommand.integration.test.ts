@@ -175,6 +175,24 @@ describe("infinitary-wait-axi", () => {
 
     const badUrl = await runWait(["--url", "ftp://example.com/file", "--timeout", "5"]);
     expect(badUrl.code).toBe(2);
+
+    const existing = join(tempDir(), "present.txt");
+    writeFileSync(existing, "ok\n");
+    const octalEight = await runWait(["--file", existing, "--timeout", "08"]);
+    expect(octalEight.code).toBe(0);
+    expect(octalEight.stdout).toContain(`infinitary-wait-axi held: file exists: ${existing}`);
+
+    const missingFile = join(tempDir(), "missing-01.txt");
+    const leadingZero = await runWait([
+      "--file",
+      missingFile,
+      "--timeout",
+      "01",
+      "--interval",
+      "0.1",
+    ]);
+    expect(leadingZero.code).toBe(124);
+    expect(leadingZero.stdout).toContain("infinitary-wait-axi timed out after 1s:");
   });
 
   it("keeps infinitary-wait-axi out of APP_TOOL_COMMANDS so the action gate holds it", () => {
@@ -209,6 +227,12 @@ describe("infinitary-wait-axi", () => {
         new AbortController().signal,
       ),
     ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
+    await expect(
+      sandboxTool.run({ command: `${WAIT_COMMAND} --help` }, new AbortController().signal),
+    ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
+    await expect(
+      sandboxTool.run({ command: `${WAIT_COMMAND} -h` }, new AbortController().signal),
+    ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
 
     const contained = containedCrewSpec(
       { cwd, shell, tools: [], instructions: { base: "" } } as unknown as SessionSpec,
@@ -221,6 +245,9 @@ describe("infinitary-wait-axi", () => {
         { command: `${WAIT_COMMAND} --url http://127.0.0.1:8080 --timeout 10` },
         new AbortController().signal,
       ),
+    ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
+    await expect(
+      containedTool.run({ command: `${WAIT_COMMAND} --help` }, new AbortController().signal),
     ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
   });
 

@@ -137,7 +137,7 @@ function outsideSandbox(words: readonly string[]): string | undefined {
   if (command === LOAD_COMMAND && verb !== undefined && LOAD_WRAPPER_VERBS.has(verb))
     return `${SANDBOXED}, which keeps the ${LOAD_COMMAND} run wrapper from reaching Infinitary, and ${LOAD_COMMAND} ${verb} ${verb === "run" ? "is that wrapper, while this tool starts no program" : "is its own request about its program's process group"}, so nothing was sent: run the program in your shell without the wrapper.`;
   // i18n-exempt: served to a crewmate's model in English
-  if (command === WAIT_COMMAND && !flags.includes("--help"))
+  if (command === WAIT_COMMAND)
     return `${SANDBOXED}, and this tool starts no program, so nothing started: run ${WAIT_COMMAND} directly in your shell.`;
   // i18n-exempt: served to a crewmate's model in English
   if (command === SECRETS_COMMAND && verb === "inject")
@@ -556,6 +556,9 @@ function outsideContainer(words: readonly string[]): string | undefined {
   const [typed = "", verb] = words;
   const command = ownTaskCommand(typed);
   const flags = words.includes("--") ? words.slice(0, words.indexOf("--")) : words;
+  // i18n-exempt: served to a crewmate's model in English
+  if (command === WAIT_COMMAND)
+    return `${CONTAINED}, and a wait runs in your container's own shell, not on the computer: run ${WAIT_COMMAND} directly in your shell.`;
   if (flags.includes("--help")) return undefined;
   // i18n-exempt: served to a crewmate's model in English
   if (startsProgram(words))
@@ -563,9 +566,6 @@ function outsideContainer(words: readonly string[]): string | undefined {
   // i18n-exempt: served to a crewmate's model in English
   if (command === LOAD_COMMAND)
     return `${CONTAINED}, whose processors and memory were counted once when it started, so no command in it waits in line: run the program in your shell without ${LOAD_COMMAND}.`;
-  // i18n-exempt: served to a crewmate's model in English
-  if (command === WAIT_COMMAND)
-    return `${CONTAINED}, and a wait runs in your container's own shell, not on the computer: run ${WAIT_COMMAND} directly in your shell.`;
   // i18n-exempt: served to a crewmate's model in English
   if (command === STOPS_COMMAND && verb === "keep")
     return `${CONTAINED}, which goes when the task closes with everything running in it, so no job can be kept past the close.`;
