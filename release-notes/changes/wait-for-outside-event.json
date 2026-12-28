@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "wait-for-outside-event",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "Crewmates wait for a URL or file with infinitary-wait-axi",
+      "body": "A crewmate can now run infinitary-wait-axi in its own shell to wait for an HTTP(S) URL to answer or a file to appear until a timeout passes, instead of checking again and again across turns. Because it runs in the caller's shell, it goes through Ask first, sandboxes, and containers like any other command, and its exit wakes the crewmate.",
+      "noPicture": "No screen changes: infinitary-wait-axi is a shell command for crewmates.",
+      "noDocsSite": "No docs site page describes how a crewmate waits in its shell for a URL or file.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
