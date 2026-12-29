@@ -338,6 +338,8 @@ export type ProviderScopeView = {
   scopes: ScopeSignals[];
 };
 
+const providerScopeCache = new WeakMap<QuotaProviderView, Map<number, ProviderScopeView>>();
+
 /**
  * All scope signals for one account row. A stale row deliberately reports
  * nothing derived: a stale raw percentage must never read as current
@@ -349,6 +351,13 @@ export type ProviderScopeView = {
  */
 export function providerScopes(row: QuotaProviderView, nowMs: number): ProviderScopeView {
   if (row.status !== "ok" || row.stale) return { combined: false, scopes: [] };
+  let byTime = providerScopeCache.get(row);
+  if (!byTime) {
+    byTime = new Map();
+    providerScopeCache.set(row, byTime);
+  }
+  const cached = byTime.get(nowMs);
+  if (cached) return cached;
   const { combined, bounding, scoped } = classifyProviderWindows(row.provider, row.windows);
   const allModels =
     combined && bounding.length > 0
@@ -357,12 +366,13 @@ export function providerScopes(row: QuotaProviderView, nowMs: number): ProviderS
   const scopes = [...scoped.entries()].map(([scope, extra]) =>
     scopeSignals({
       scope,
-      // A named scope is bounded by the account-wide windows plus its own.
       windows: combined ? [...bounding, ...extra] : extra,
       nowMs,
     }),
   );
-  return { combined, ...(allModels ? { allModels } : {}), scopes };
+  const result = { combined, ...(allModels ? { allModels } : {}), scopes };
+  byTime.set(nowMs, result);
+  return result;
 }
 
 /** The ranking facts of one candidate model or account. */
