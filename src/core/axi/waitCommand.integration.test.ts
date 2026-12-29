@@ -148,14 +148,54 @@ describe("infinitary-wait-axi", () => {
     expect(hangResult.elapsedMs).toBeLessThan(4000);
   });
 
-  it("keeps decimal formatting locale-independent under LC_ALL=de_DE.UTF-8", async () => {
+  it("keeps decimal formatting locale-independent with a comma-emitting awk on PATH", async () => {
+    const shimDir = mkdtempSync(join(process.cwd(), ".tmp-wait-awk-"));
+    temps.push(shimDir);
+    const marker = join(shimDir, "called-with-c");
+    const realAwk = "/usr/bin/awk";
+    writeFileSync(
+      join(shimDir, "awk"),
+      `#!/usr/bin/env bash
+if [ "\${LC_ALL:-}" = "C" ]; then
+  printf '1' >> "${marker}"
+  exec "${realAwk}" "$@"
+fi
+out=$("${realAwk}" "$@")
+status=$?
+printf '%s\\n' "\${out//./,}"
+exit "$status"
+`,
+      { mode: 0o755 },
+    );
+    const shimEnv = {
+      ...process.env,
+      LC_ALL: "en_US.utf8",
+      LC_NUMERIC: "en_US.utf8",
+      PATH: `${shimDir}:${process.env.PATH ?? ""}`,
+    };
+
     const missingFile = join(tempDir(), "locale-missing.txt");
     const fileResult = await runWait(
       ["--file", missingFile, "--timeout", "1", "--interval", "0.1"],
-      { ...process.env, LC_ALL: "de_DE.UTF-8", LC_NUMERIC: "de_DE.UTF-8" },
+      shimEnv,
     );
     expect(fileResult.code).toBe(124);
     expect(fileResult.stdout).toContain("infinitary-wait-axi timed out after 1s:");
+
+    const failServer = await startServer((_reqUrl, res) => {
+      res.statusCode = 500;
+      res.end();
+    });
+    servers.push(failServer.close);
+    const urlResult = await runWait(
+      ["--url", `${failServer.baseUrl}/fail`, "--timeout", "1", "--interval", "0.1"],
+      shimEnv,
+    );
+    expect(urlResult.code).toBe(124);
+    expect(urlResult.stdout).toContain(
+      "infinitary-wait-axi timed out after 1s: URL did not answer:",
+    );
+    expect(readFileSync(marker, "utf8").length).toBeGreaterThanOrEqual(4);
   });
 
   it("validates flags, explains background start in help, and rejects --command", async () => {

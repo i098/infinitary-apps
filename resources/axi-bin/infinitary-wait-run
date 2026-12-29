@@ -127,8 +127,9 @@ now_ms() {
     return
   fi
   if [ -n "${EPOCHREALTIME:-}" ]; then
-    local s="${EPOCHREALTIME%.*}"
-    local frac="${EPOCHREALTIME#*.}"
+    local val="${EPOCHREALTIME/,/.}"
+    local s="${val%.*}"
+    local frac="${val#*.}"
     frac="${frac}000"
     printf '%s%s\n' "$s" "${frac:0:3}"
     return
