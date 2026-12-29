@@ -1,0 +1,17 @@
+{
+  "id": "github-stats",
+  "kind": "panel",
+  "name": "GitHub activity",
+  "description": "See GitHub activity, repository totals and commit streaks while the panel is open.",
+  "author": "i098",
+  "repository": "https://github.com/i098/github-stats",
+  "license": "MIT",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "commit": "9eb03639eee9908c0eaf74d4c1aa2bb739e6804f",
+      "listedOn": "2026-12-29"
+    }
+  ],
+  "repositoryId": 1517362460
+}
