@@ -189,6 +189,8 @@ export type CrewmateSpec = CrewmateToolDelegate & {
   schedulerOff?: boolean;
   /** Its shell has `infinitary-stops-axi`, here or on the computer it runs on (docs/leftover-programs.md). */
   stops?: boolean;
+  /** Its shell has `infinitary-wait-axi` outside a container (docs/axi-commands/wait-command.md). */
+  wait?: boolean;
   /** A local protected owner granted the closed Secrets command; not secret authority. */
   secrets?: true;
   /**
@@ -649,6 +651,7 @@ export function crewmateSessionSpec(
       spec.fenced ? undefined : spec.approvalMode,
       held ? toolName : undefined,
       spec.guides === true,
+      spec.wait === true && !spec.fenced,
     ) +
     (commandsNote ? `\n\n${commandsNote}` : "") +
     (spec.images && spec.onGenerateImage ? `\n\n${CREWMATE_PICTURES_LINE}` : "") +

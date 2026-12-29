@@ -558,7 +558,7 @@ function outsideContainer(words: readonly string[]): string | undefined {
   const flags = words.includes("--") ? words.slice(0, words.indexOf("--")) : words;
   // i18n-exempt: served to a crewmate's model in English
   if (command === WAIT_COMMAND)
-    return `${CONTAINED}, and a wait runs in your container's own shell, not on the computer: run ${WAIT_COMMAND} directly in your shell.`;
+    return `${CONTAINED}, and ${WAIT_COMMAND} is not in the container: wait with a short loop in a background command in your shell instead.`;
   if (flags.includes("--help")) return undefined;
   // i18n-exempt: served to a crewmate's model in English
   if (startsProgram(words))

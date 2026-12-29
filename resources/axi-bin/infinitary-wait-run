@@ -11,7 +11,8 @@ Usage:
   infinitary-wait-axi --url <http(s)-url> --timeout <seconds> [--interval <seconds>]
 
 Wait in your own shell until a file exists or an HTTP(S) URL answers with a
-2xx/3xx status, or until the timeout passes.
+2xx/3xx status, or until the timeout passes. Start it as a background
+command with a shell time limit longer than the wait; its exit wakes you.
 
 Exit codes:
   0    Condition held
@@ -103,7 +104,7 @@ if [ "$timeout_seconds" -lt 1 ] || [ "$timeout_seconds" -gt "$WAIT_MAX_TIMEOUT_S
 fi
 timeout_raw="$timeout_seconds"
 
-if ! awk -v v="$interval_raw" 'BEGIN { exit !(v ~ /^[0-9]+(\.[0-9]+)?$/ && v + 0 > 0 && v + 0 <= 60) }'; then
+if ! LC_ALL=C awk -v v="$interval_raw" 'BEGIN { exit !(v ~ /^[0-9]+(\.[0-9]+)?$/ && v + 0 > 0 && v + 0 <= 60) }'; then
   fail "--interval must be a positive number up to 60 seconds"
 fi
 
@@ -122,7 +123,7 @@ fi
 
 now_ms() {
   if [ -r /proc/uptime ]; then
-    awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime
+    LC_ALL=C awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime
     return
   fi
   if [ -n "${EPOCHREALTIME:-}" ]; then
@@ -147,7 +148,7 @@ now_ms() {
   printf '%s000\n' "$(date +%s)"
 }
 
-interval_ms=$(awk -v v="$interval_raw" 'BEGIN { printf "%d", (v + 0) * 1000 }')
+interval_ms=$(LC_ALL=C awk -v v="$interval_raw" 'BEGIN { printf "%d", (v + 0) * 1000 }')
 [ "$interval_ms" -ge 50 ] || interval_ms=50
 start_ms=$(now_ms)
 deadline_ms=$((start_ms + timeout_raw * 1000))
@@ -165,7 +166,7 @@ while :; do
       printf 'infinitary-wait-axi timed out after %ss: URL did not answer: %s\n' "$timeout_raw" "$url"
       exit 124
     fi
-    try_cap=$(awk -v r="$remaining_ms" 'BEGIN { m = r / 1000; if (m < 0.1) m = 0.1; if (m > 10) m = 10; printf "%.3f", m }')
+    try_cap=$(LC_ALL=C awk -v r="$remaining_ms" 'BEGIN { m = r / 1000; if (m < 0.1) m = 0.1; if (m > 10) m = 10; printf "%.3f", m }')
     if "$curl_bin" -q -g -fs --max-time "$try_cap" -o /dev/null -- "$url"; then
       printf 'infinitary-wait-axi held: URL answered: %s\n' "$url"
       exit 0
@@ -187,6 +188,6 @@ while :; do
   if [ "$sleep_ms" -gt "$remaining_ms" ]; then
     sleep_ms=$remaining_ms
   fi
-  sleep_s=$(awk -v m="$sleep_ms" 'BEGIN { printf "%.3f", m / 1000 }')
+  sleep_s=$(LC_ALL=C awk -v m="$sleep_ms" 'BEGIN { printf "%.3f", m / 1000 }')
   sleep "$sleep_s"
 done

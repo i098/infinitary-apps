@@ -482,6 +482,8 @@ export function buildCrewmateSystemPrompt(
   commandTool?: string,
   /** It can open the crewmate's guides, so the prompt names each one's moment in place of its text. */
   guides = false,
+  /** Its shell has `infinitary-wait-axi` outside a container (docs/axi-commands/wait-command.md). */
+  wait?: boolean,
 ): string {
   const projectSkills = projectSkillsLine(noRepositorySkills);
   // i18n-exempt: served to a model
@@ -552,6 +554,7 @@ The user sees cards and their threads, never a chat of your own. Follow ${appToo
     ...(load === true
       ? [backend === "antigravity" ? ANTIGRAVITY_LOAD_LINE : CREWMATE_LOAD_LINE]
       : []),
+    ...(wait === true && backend !== "antigravity" ? [CREWMATE_WAIT_LINE] : []),
     ...(stops ? [CREWMATE_STOPS_LINE] : []),
     ...(secrets === "use" ? [crewmateSecretsLine(load !== "off")] : []),
     ...(secrets === "use-there" ? [crewmateSecretsThereLine(load !== "off")] : []),
@@ -629,6 +632,10 @@ export const ANTIGRAVITY_LOAD_LINE = loadLine(
   // i18n-exempt: served to a crewmate model, never shown to a person
   "Give a heavy run your shell's longest time limit (its line wait counts), and keep external work inside its lifetime.",
 );
+
+// i18n-exempt: served to a crewmate model, never shown to a person
+export const CREWMATE_WAIT_LINE =
+  "To wait for an HTTP(S) URL to answer or a file to appear without spending turns checking again, run `infinitary-wait-axi --url <url> --timeout <seconds>` or `infinitary-wait-axi --file <path> --timeout <seconds>` as a background command with a shell time limit longer than the wait; its exit wakes you.";
 
 /**
  * The served words on what a task leaves running (docs/leftover-programs.md,

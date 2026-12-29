@@ -1,5 +1,4 @@
 import type { Card } from "@shared/cards";
-import { runsWaitCommand } from "@shared/waitCommand";
 import { capWithOverflow } from "../overflow";
 import type { InboxStore } from "../storage/inboxStore";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -122,7 +121,7 @@ export class TimedWaits {
     const job = this.host.hasRunningJobs?.(record.id)
       ? this.host.crewJob?.(record.id, now)
       : undefined;
-    if (!job || runsWaitCommand(job.command)) return false;
+    if (!job) return false;
     const once = checkBackAskOnce(job);
     const tried = `${once}:${jobLeftAt}`;
     if (this.jobAsksTried.has(tried) || this.host.inbox.woken(record.id, once)) return false;

@@ -4,9 +4,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { runsWaitCommand, WAIT_COMMAND } from "@shared/waitCommand";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { TimedWaits } from "../orchestrator/idleTimedWaits";
+import { WAIT_COMMAND } from "@shared/waitCommand";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildCrewmateSystemPrompt, CREWMATE_WAIT_LINE } from "../pi/piResources";
 import { runsAppCommand } from "../policy/actionKinds";
 import type { SessionSpec } from "../session/session";
 import { APP_TOOL_COMMANDS } from "./appToolRegistry";
@@ -148,10 +148,21 @@ describe("infinitary-wait-axi", () => {
     expect(hangResult.elapsedMs).toBeLessThan(4000);
   });
 
-  it("validates flags and rejects --command", async () => {
+  it("keeps decimal formatting locale-independent under LC_ALL=de_DE.UTF-8", async () => {
+    const missingFile = join(tempDir(), "locale-missing.txt");
+    const fileResult = await runWait(
+      ["--file", missingFile, "--timeout", "1", "--interval", "0.1"],
+      { ...process.env, LC_ALL: "de_DE.UTF-8", LC_NUMERIC: "de_DE.UTF-8" },
+    );
+    expect(fileResult.code).toBe(124);
+    expect(fileResult.stdout).toContain("infinitary-wait-axi timed out after 1s:");
+  });
+
+  it("validates flags, explains background start in help, and rejects --command", async () => {
     const help = await runWait(["--help"]);
     expect(help.code).toBe(0);
     expect(help.stdout).toContain("infinitary-wait-axi --file");
+    expect(help.stdout).toContain("background");
 
     const command = await runWait(["--command", "true", "--timeout", "5"]);
     expect(command.code).toBe(2);
@@ -198,15 +209,6 @@ describe("infinitary-wait-axi", () => {
   it("keeps infinitary-wait-axi out of APP_TOOL_COMMANDS so the action gate holds it", () => {
     expect(APP_TOOL_COMMANDS.some((def) => (def.command as string) === WAIT_COMMAND)).toBe(false);
     expect(runsAppCommand(`${WAIT_COMMAND} --file ready --timeout 30`)).toBe(false);
-    expect(runsWaitCommand(`${WAIT_COMMAND} --file ready --timeout 30`)).toBe(true);
-    expect(
-      runsWaitCommand(
-        `/opt/infinitary/axi-bin/${WAIT_COMMAND} --url http://127.0.0.1 --timeout 10`,
-      ),
-    ).toBe(true);
-    expect(
-      runsWaitCommand("infinitary-load-axi run --processors 1 --memory-mib 100 -- echo hi"),
-    ).toBe(false);
   });
 
   it("refuses infinitary-wait-axi in sandboxed and contained command tool modes", async () => {
@@ -245,57 +247,46 @@ describe("infinitary-wait-axi", () => {
         { command: `${WAIT_COMMAND} --url http://127.0.0.1:8080 --timeout 10` },
         new AbortController().signal,
       ),
-    ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
+    ).rejects.toThrow("is not in the container: wait with a short loop in a background command");
     await expect(
       containedTool.run({ command: `${WAIT_COMMAND} --help` }, new AbortController().signal),
-    ).rejects.toThrow(`run ${WAIT_COMMAND} directly in your shell`);
+    ).rejects.toThrow("is not in the container: wait with a short loop in a background command");
   });
 
-  it("skips the idle check-back question for infinitary-wait-axi jobs", () => {
-    const steer = vi.fn().mockResolvedValue(undefined);
-    const endIdle = vi.fn();
-    const waits = new TimedWaits(
-      {
-        tasks: { turns: { endIdle } } as never,
-        inbox: { woken: () => false } as never,
-        hasRunningJobs: () => true,
-        crewJob: () => ({
-          jobId: "job-1",
-          command: `${WAIT_COMMAND} --file ready --timeout 30`,
-          startedAt: 0,
-        }),
-        steer,
-      },
-      () => [],
-    );
+  it("serves CREWMATE_WAIT_LINE to Pi and Claude only, never Antigravity or when wait is off", () => {
+    const baseArgs = [
+      true,
+      false,
+      undefined,
+      undefined,
+      false,
+      false,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+    ] as const;
 
-    const sent = waits.askAboutJob(
-      {
-        id: "task-1",
-        delivery: { jobLeftAt: 0 },
-      } as never,
-      {
-        deliverable: false,
-        inBacklog: false,
-        putOff: undefined,
-        pendingSettle: false,
-        browserWithCaptain: false,
-        accountHeld: false,
-        outOfReach: false,
-        threadAwaitingAuthor: false,
-        decisionCardOpen: false,
-        captainGateOwed: false,
-        jobsRunning: true,
-        timedWait: false,
-        checksWatched: false,
-        waitsOnUnstarted: false,
-      },
-      60 * 60 * 1000,
-    );
+    const piOn = buildCrewmateSystemPrompt("pi", ...baseArgs, true);
+    const claudeOn = buildCrewmateSystemPrompt("claude", ...baseArgs, true);
+    const antigravityOn = buildCrewmateSystemPrompt("antigravity", ...baseArgs, true);
+    const piOff = buildCrewmateSystemPrompt("pi", ...baseArgs, false);
+    const claudeOff = buildCrewmateSystemPrompt("claude", ...baseArgs, undefined);
 
-    expect(sent).toBe(false);
-    expect(steer).not.toHaveBeenCalled();
-    expect(endIdle).not.toHaveBeenCalled();
+    expect(piOn).toContain(CREWMATE_WAIT_LINE);
+    expect(claudeOn).toContain(CREWMATE_WAIT_LINE);
+    expect(antigravityOn).not.toContain(CREWMATE_WAIT_LINE);
+    expect(piOff).not.toContain(CREWMATE_WAIT_LINE);
+    expect(claudeOff).not.toContain(CREWMATE_WAIT_LINE);
+    expect(CREWMATE_WAIT_LINE).toContain("background command");
+    expect(CREWMATE_WAIT_LINE).toContain("shell time limit longer than the wait");
   });
 
   it("ships matching Windows launcher beside infinitary-wait-axi", () => {
