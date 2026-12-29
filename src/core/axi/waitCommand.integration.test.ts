@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { WAIT_COMMAND } from "@shared/waitCommand";
 import { afterEach, describe, expect, it } from "vitest";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { checkoutScratchDir, scratchDir } from "../../../tests/helpers/scratchDirs";
 import { buildCrewmateSystemPrompt, CREWMATE_WAIT_LINE } from "../pi/piResources";
 import { runsAppCommand } from "../policy/actionKinds";
 import type { SessionSpec } from "../session/session";
@@ -142,7 +142,7 @@ describe("infinitary-wait-axi", () => {
   });
 
   it("keeps decimal formatting locale-independent with a comma-emitting awk on PATH", async () => {
-    const shimDir = scratchDir("infinitary-wait-awk-");
+    const shimDir = checkoutScratchDir("infinitary-wait-awk-");
     const marker = join(shimDir, "called-with-c");
     const realAwk = "/usr/bin/awk";
     writeFileSync(
