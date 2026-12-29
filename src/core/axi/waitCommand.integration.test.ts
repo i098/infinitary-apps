@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { WAIT_COMMAND } from "@shared/waitCommand";
 import { afterEach, describe, expect, it } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { buildCrewmateSystemPrompt, CREWMATE_WAIT_LINE } from "../pi/piResources";
 import { runsAppCommand } from "../policy/actionKinds";
 import type { SessionSpec } from "../session/session";
@@ -56,7 +56,6 @@ function startServer(
 }
 
 describe("infinitary-wait-axi", () => {
-  const temps: string[] = [];
   const servers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
@@ -64,16 +63,10 @@ describe("infinitary-wait-axi", () => {
       const close = servers.pop();
       if (close) await close();
     }
-    while (temps.length > 0) {
-      const dir = temps.pop();
-      if (dir) rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   function tempDir(): string {
-    const dir = mkdtempSync(join(tmpdir(), "infinitary-wait-test-"));
-    temps.push(dir);
-    return dir;
+    return scratchDir("infinitary-wait-test-");
   }
 
   it("exits 0 when the file appears, naming the hold", async () => {
@@ -149,8 +142,7 @@ describe("infinitary-wait-axi", () => {
   });
 
   it("keeps decimal formatting locale-independent with a comma-emitting awk on PATH", async () => {
-    const shimDir = mkdtempSync(join(process.cwd(), ".tmp-wait-awk-"));
-    temps.push(shimDir);
+    const shimDir = scratchDir("infinitary-wait-awk-");
     const marker = join(shimDir, "called-with-c");
     const realAwk = "/usr/bin/awk";
     writeFileSync(
