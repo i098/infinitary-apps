@@ -552,7 +552,7 @@ export class HomeLink {
     this.dial = options.dial ?? ((grant, reached, signal) => dialHome(grant, { reached, signal }));
     this.now = options.now ?? Date.now;
     this.retryMs = options.retryMs?.length ? options.retryMs : DEFAULT_RETRY_MS;
-    this.pingMs = options.pingMs ?? 10_000;
+    this.pingMs = options.pingMs ?? 30_000;
     this.welcomeTimeoutMs = options.welcomeTimeoutMs ?? HOME_WELCOME_TIMEOUT_MS;
     this.homeNumber = options.homeNumber ?? FIRST_HOME_NUMBER;
     this.heardTakeOver = options.heardTakeOver ?? null;
