@@ -308,6 +308,21 @@ describe("classifyProviderWindows / providerScopes", () => {
     expect(excluded.map((window) => window.id)).toEqual(["seven_day_overage_included", "overage"]);
   });
 
+  it("reuses a provider scope view for the same row and evaluation time", () => {
+    const row: QuotaProviderView = {
+      provider: "claude",
+      label: "Claude",
+      status: "ok",
+      stale: false,
+      windows: [claudeFiveHour, claudeSevenDay, claudeFable],
+    };
+    expect(providerScopes(row, NOW)).toBe(providerScopes(row, NOW));
+    expect(providerScopes(row, NOW)).not.toBe(providerScopes(row, NOW + 1));
+    expect(providerScopes(row, NOW)).not.toBe(
+      providerScopes({ ...row, windows: [...row.windows] }, NOW),
+    );
+  });
+
   it("reports nothing derived for a stale row - a stale percentage is not current headroom", () => {
     const row: QuotaProviderView = {
       provider: "claude",

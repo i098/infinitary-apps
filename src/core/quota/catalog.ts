@@ -107,20 +107,32 @@ function slugAppliesToModel(slug: string, modelId: string): boolean {
   return false;
 }
 
+const modelScopeCache = new WeakMap<QuotaProviderView, Map<string, ScopeSignals | undefined>>();
+
 function modelScope(
   provider: QuotaProviderView,
   nowMs: number,
   modelId?: string,
 ): ScopeSignals | undefined {
+  let byKey = modelScopeCache.get(provider);
+  if (!byKey) {
+    byKey = new Map();
+    modelScopeCache.set(provider, byKey);
+  }
+  const key = `${nowMs}\0${modelId ?? ""}`;
+  if (byKey.has(key)) return byKey.get(key);
   const view = providerScopes(provider, nowMs);
+  let result: ScopeSignals | undefined;
   if (modelId) {
     const match = view.scopes.find(
       (candidate) =>
         candidate.scope.startsWith("model:") && scopeAppliesToModel(candidate.scope, modelId),
     );
-    if (match) return match;
+    if (match) result = match;
   }
-  return view.allModels;
+  result ??= view.allModels;
+  byKey.set(key, result);
+  return result;
 }
 
 /** When the least headroom resets, or when the last spent bound with a known future reset does. */
