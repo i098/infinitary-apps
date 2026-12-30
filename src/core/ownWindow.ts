@@ -6,6 +6,7 @@ import {
   type OwnWindowAsk,
   type OwnWindowAsked,
 } from "@shared/ownWindow";
+import { abortable } from "./abortable";
 import type { BrowserViewer } from "./browser/browserViews";
 import { contractChange, listsChange } from "./connection/contractChanges";
 import type { HostPanelShot, RecoveryNoPicker, RecoveryPaths } from "./host";
@@ -73,7 +74,7 @@ export class OwnWindow {
 
   constructor(
     private readonly send: (asked: OwnWindowAsked) => void,
-    private readonly desktopScreen?: () => Promise<boolean>,
+    private readonly desktopScreen: () => Promise<boolean> = async () => true,
   ) {}
 
   /** The window says it is open, on the connection that asked; it is forgotten when that connection drops. */
@@ -159,8 +160,8 @@ export class OwnWindow {
     signal?: AbortSignal,
   ): Promise<HostPanelShot | null | "no-window" | "no-screen"> {
     if (!this.window) {
-      const screen = await this.desktopScreen?.();
-      if (!this.window) return screen === false ? "no-screen" : "no-window";
+      const screen = await abortable(this.desktopScreen(), signal);
+      if (!this.window) return screen ? "no-window" : "no-screen";
     }
     if (!this.takesPanelCaptures())
       throw new Error(

@@ -155,6 +155,17 @@ describe("this computer's window, as a first mate a command started asks it", ()
       await expect(asked).resolves.toBeNull();
     });
 
+    it("ends at once with the caller's reason when it is stopped while the screen is being read", async () => {
+      const own = new OwnWindow(
+        () => {},
+        () => new Promise(() => {}),
+      );
+      const stop = new AbortController();
+      const asked = own.capturePanel(panel, stop.signal);
+      stop.abort(new Error("the turn was stopped"));
+      await expect(asked).rejects.toThrow("the turn was stopped");
+    });
+
     it("refuses in plain words a window from before the ask, which would never answer it", async () => {
       const { own, sent } = firstMate();
       own.here(connection(["message-picture-sets"]).viewer);
