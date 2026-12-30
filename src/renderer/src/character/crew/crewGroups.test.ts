@@ -205,6 +205,13 @@ describe("the stage grouped by project", () => {
     for (const now of [0, 16]) {
       lookups = 0;
       expect(model.update(now).crew).toHaveLength(ids.length);
+      const labels = [...model.frameClusters];
+      expect(labels.map((cluster) => cluster.id)).toEqual([
+        HOME_COMPUTER,
+        "project:website",
+        "project:shop",
+      ]);
+      expect([...model.frameClusters]).toEqual(labels);
       expect(lookups).toBe(ids.length);
     }
   });

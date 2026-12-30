@@ -458,6 +458,9 @@ export class ComputerOrbits extends CrewOrbit {
       seat.y.step(target.y, dt);
     }
   }
+  get frameClusters(): Iterable<ComputerCluster> {
+    return this.positions.values();
+  }
   clusters(): ComputerCluster[] {
     return this.frameGroups(0, false, this.seats.size === 0).clusters;
   }

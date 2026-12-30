@@ -720,7 +720,7 @@ export function CrewOrbit({
       const namedClusters = new Set<string>();
       if (computers) {
         if (labelsVisible) namedClusters.add(HOME_COMPUTER);
-        for (const cluster of computers.clusters()) {
+        for (const cluster of computers.frameClusters) {
           if (cluster.id === HOME_COMPUTER) continue;
           if (crewModelLabelsVisible(frame.crew.filter((c) => c.computerId === cluster.id)))
             namedClusters.add(cluster.id);
@@ -877,7 +877,7 @@ export function CrewOrbit({
       }
       // A cluster's name follows its seat, which glides as the scene changes.
       if (computers) {
-        for (const cluster of computers.clusters()) {
+        for (const cluster of computers.frameClusters) {
           const element = clusterRefs.current.get(cluster.id);
           if (element) writeStyle(element, "transform", clusterNameTransform(cluster, extent));
         }
