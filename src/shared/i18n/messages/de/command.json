@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "Bereich, Panel, rechts",
   "commandRegionsUp": "Zum Teil des Fensters darüber gehen",
   "commandRegionsUpWords": "Bereich, Panel, oben, hoch",
+  "commandRunStopLimit": "Das Stoppen hat zu lange gedauert, daher wurde Infinitary beendet, ohne auf den Rest zu warten.",
   "commandRunUnasked": "Infinitary hat nach {signal} gestoppt, einem Stoppsignal ohne Aufforderung. Es startet von selbst wieder, außer dieser Computer hat es gestoppt, etwa bei einer Abmeldung.",
   "commandRunUnaskedHeld": "Infinitary hat nach {signal} gestoppt, einem Stoppsignal ohne Aufforderung. Das ist innerhalb einer Stunde zu oft passiert, daher bleibt es gestoppt. Finde heraus, was das Signal sendet, und öffne dann Infinitary, um es wieder zu starten.",
   "commandRunbooksOpenFolder": "Deinen Leitfäden-Ordner öffnen",

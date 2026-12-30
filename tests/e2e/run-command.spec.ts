@@ -164,6 +164,10 @@ function makeJournalWriteHang(userDataDir: string): void {
   execFileSync("mkfifo", [join(load, "journal.jsonl")]);
 }
 
+function lastStopOf(userDataDir: string): RunStop {
+  return JSON.parse(readFileSync(join(userDataDir, RUN_LAST_STOP), "utf8")) as RunStop;
+}
+
 async function runWithReplacedProgram(userDataDir: string, env: Record<string, string> = {}) {
   const program = join(scratchDir("infinitary-run-command-program-"), "Infinitary");
   writeFileSync(program, "this version\n");
@@ -187,28 +191,27 @@ async function runWithReplacedProgram(userDataDir: string, env: Record<string, s
  * replaces the app's.
  */
 test("once the installed app is replaced, the run stops and ends for its starter to start the new version", async () => {
-  const ran = await runWithReplacedProgram(scratchDir("infinitary-run-command-"));
+  const userDataDir = scratchDir("infinitary-run-command-");
+  const ran = await runWithReplacedProgram(userDataDir);
   expect(await ran.exited, ran.error()).toBe(RUN_UPDATED_EXIT);
   expect(ran.lines()).toEqual([RUN_WORDS.started, ...RUN_WORDS.updated, RUN_WORDS.stopped]);
-  expect(ran.error()).not.toContain("Still going:");
+  expect(lastStopOf(userDataDir).lines).toEqual(RUN_WORDS.updated);
 });
 
-test("a run whose stop hangs still ends for its starter to start the new version, naming what hung", async () => {
-  test.skip(process.platform === "win32", "Windows has no FIFO to hold a write");
+test("on Linux, an updated run whose stop hangs still ends for its starter to start the new version, naming what hung", async () => {
+  test.skip(process.platform !== "linux", "only an update's stop on Linux has a limit");
   const userDataDir = scratchDir("infinitary-run-command-");
   makeJournalWriteHang(userDataDir);
   const ran = await runWithReplacedProgram(userDataDir, { INFINITARY_RUN_STOP_LIMIT_MS: "5000" });
   expect(await ran.exited, ran.error()).toBe(RUN_UPDATED_EXIT);
-  const limit = expect.stringMatching(
-    /^The stop took longer than 5 s, .* Still going: .*lineWritten/,
-  );
-  const lastStop = JSON.parse(readFileSync(join(userDataDir, RUN_LAST_STOP), "utf8")) as RunStop;
-  expect(lastStop).toMatchObject({
+  await expect
+    .poll(ran.error)
+    .toMatch(/^\[infinitary\] The stop took longer than 5 s, .* Still going: .*lineWritten/m);
+  expect(lastStopOf(userDataDir)).toMatchObject({
     reason: "updated",
     exitCode: RUN_UPDATED_EXIT,
-    lines: [...RUN_WORDS.updated, limit],
+    lines: [...RUN_WORDS.updated, ...RUN_WORDS.stopLimit()],
   });
-  expect(ran.error()).toContain(`[infinitary] ${lastStop.lines.at(-1)}\n`);
   expect(existsSync(join(userDataDir, RUN_MARKER))).toBe(false);
 });
 

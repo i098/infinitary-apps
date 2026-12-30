@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "khung, bảng, phải",
   "commandRegionsUp": "Đi tới phần cửa sổ bên trên",
   "commandRegionsUpWords": "khung, bảng, lên",
+  "commandRunStopLimit": "Việc dừng mất quá nhiều thời gian nên Infinitary đã kết thúc mà không chờ phần còn lại.",
   "commandRunUnasked": "Infinitary đã dừng sau {signal}, một tín hiệu dừng không có yêu cầu nào. Infinitary sẽ tự khởi chạy lại, trừ khi chính máy tính này đã dừng nó, chẳng hạn khi đăng xuất.",
   "commandRunUnaskedHeld": "Infinitary đã dừng sau {signal}, một tín hiệu dừng không có yêu cầu nào. Việc này xảy ra quá nhiều lần trong một giờ, nên Infinitary vẫn dừng. Hãy tìm thứ gửi tín hiệu, rồi mở Infinitary để khởi chạy lại.",
   "commandRunbooksOpenFolder": "Mở thư mục quy trình của bạn",

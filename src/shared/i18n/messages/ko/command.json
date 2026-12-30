@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "창, 패널, 오른쪽",
   "commandRegionsUp": "창의 위 부분으로 이동",
   "commandRegionsUpWords": "창, 패널, 위",
+  "commandRunStopLimit": "멈추는 데 너무 오래 걸려서 Infinitary가 나머지를 기다리지 않고 종료됐어요.",
   "commandRunUnasked": "Infinitary가 요청 기록이 없는 중지 신호 {signal}을(를) 받고 멈췄어요. 로그아웃처럼 이 컴퓨터가 멈춘 경우가 아니면 스스로 다시 시작해요.",
   "commandRunUnaskedHeld": "Infinitary가 요청 기록이 없는 중지 신호 {signal}을(를) 받고 멈췄어요. 한 시간 안에 너무 자주 일어나서 멈춘 상태로 있어요. 무엇이 신호를 보내는지 찾은 다음 Infinitary를 열어 다시 시작하세요.",
   "commandRunbooksOpenFolder": "런북 폴더 열기",

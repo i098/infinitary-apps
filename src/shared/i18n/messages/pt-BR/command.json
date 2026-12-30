@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "área, painel, direita",
   "commandRegionsUp": "Ir para a parte da janela acima",
   "commandRegionsUpWords": "área, painel, acima",
+  "commandRunStopLimit": "A parada demorou demais, então o Infinitary foi encerrado sem esperar pelo restante.",
   "commandRunUnasked": "O Infinitary parou após {signal}, um sinal de parada que ninguém pediu. Ele inicia de novo sozinho, a menos que este computador o tenha parado, como ao encerrar a sessão.",
   "commandRunUnaskedHeld": "O Infinitary parou após {signal}, um sinal de parada que ninguém pediu. Isso aconteceu vezes demais em uma hora, então ele continua parado. Descubra o que envia o sinal e depois abra o Infinitary para iniciá-lo de novo.",
   "commandRunbooksOpenFolder": "Abrir a sua pasta de manuais",

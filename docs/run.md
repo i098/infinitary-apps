@@ -309,35 +309,42 @@ A deb or an rpm asks the system for a password to install, which a command with 
 
 ### A stop that hangs
 
-The stop of a run that ends to start again, after an update or a restart of its first mate, has one limit of 60 seconds over all its parts (`limitStop`, `src/core/helper/stopLimit.ts`).
+On Linux the stop of a run that ends for an update has one limit of 60 seconds over all its parts, from before its first line (`limitLinuxStop`, `src/core/helper/stopLimit.ts`).
 Each part waits for the one before it,
 so without the limit one that never settles,
 such as a wait for another computer or a write that never returns,
 keeps the old version running and the new one from starting.
-Sixty seconds is three times what systemd and launchd give a stop they ask for, so it cuts no stop that they let finish.
+Sixty seconds is three times what systemd gives a stop it asks for, so it cuts no stop that systemd lets finish.
 
-Once the limit is over, the run writes one line to its error output, keeps that line with its last stop, which `<app> status` shows, and exits 75:
+Once the limit is over, the run writes one line to its error output and exits 75:
 
 ```text
 [infinitary] The stop took longer than 60 s, so the run ends now with code 75. Still going: core, lineWritten.
 ```
 
 The names are the ones the code gives the parts `stopStep` runs:
-`homing` and `switching` (a start or a switch between first mates still going on), `connection`, `ssh`, `core` and each part the core waits for, such as `lineWritten`, the journal of heavy runs.
+`output` (the run's own lines), `homing` and `switching` (a start or a switch between first mates still going on), `connection`, `ssh`, `core` and each part the core waits for, such as `lineWritten`, the journal of heavy runs.
 `exit` stands for the app's own exit, once every part has ended.
 Electron's exit waits for file work the parts gave up on and for each thread, one that reads a mount that stopped answering included,
 so the limit covers it too.
 
 Two things keep the limit, neither on the main thread, which may never yield:
 
-- A thread writes the line and asks the main thread to keep it.
-- A timer of the system itself (`timer_create` on Linux, `dispatch_after_f` on a Mac) ends the process with `_exit` and code 75 five seconds later, if the main thread has not ended it by then.
+- A thread writes the line, then asks the main thread to end the process.
+  Five seconds later it ends the process itself.
+- A timer of the system itself (`timer_create`) ends the process at that same moment.
   It needs no thread of Node's, so it still ends a run whose exit has stopped its threads; the line may be missing then.
 
-Windows gives the run no such timer: the thread ends the process by force, with another code, and an exit that hangs has no limit.
-A read or write the system itself cannot interrupt, as on a failed disk, holds every end of a process.
+Each ends the process with `_exit` and code 75, so either one alone keeps the limit and the code.
+Without the timer, which the system may refuse, an exit that hangs once the threads are stopped has no limit.
 
-A stop that someone asked for has no limit of its own: systemd and launchd end one after 20 seconds, and a person in a terminal can end it.
+The run also adds to its last stop, which `<app> status` shows, that stopping took too long (`RUN_WORDS.stopLimit`), where it still can:
+a main thread that never yields saves nothing,
+and a run that hangs in its exit has saved its last stop already.
+
+A read or write the system itself cannot interrupt, as on a failed disk, holds every end of a process.
+No other stop has a limit of its own:
+systemd and launchd end one they ask for after 20 seconds, and a person in a terminal can end it.
 
 ## The window starts it
 
@@ -872,7 +879,7 @@ with no display on Linux:
 it runs and stops cleanly,
 a second run refuses,
 a replaced program ends it with 75,
-also when a write in its stop never returns,
+on Linux also when a write in its stop never returns,
 a word after `run` exits 2,
 and on Linux a run started in a desktop session on a data folder it may not write ends with that error and 1.
 Every journey starts a command through `tests/e2e/commandRun.ts`, and `hermeticEnv` names a start entry that is not there, so no journey reads this computer's own.
@@ -908,7 +915,8 @@ beside a bystander,
 and a program under its number that knows another start keeping going;
 `src/core/helper/stopLimit.test.ts` holds a real process ending at the limit on its stop,
 by a write that never returns, by reads and writes that hold its exit and by a main thread that never yields,
-and one whose stop finishes in time ending as it would.
+with the timer refused and with the thread not started,
+and one whose stop finishes in time ending as it would, on Linux.
 `src/core/helper/windowsTask.test.ts` holds the Windows task's file and its command line, what is asked of `schtasks`, and the stop asked through `run-stop.json` and `run-stop-for.json`.
 `tests/e2e/latency.check.spec.ts` prints, on a perf run on a Mac, memory across both programs and the time a request, an answer, a key and a fast-typing burst take to reach the screen, against the window running its first mate itself (`docs/testing.md`, "The latency check").
 `tests/e2e/panels-every-window.spec.ts` holds the panels in that window and in one on another computer: a panel drawn from the first mate's built files, an action answered there, and a panel built again while the window is open.

@@ -99,6 +99,7 @@ export const RUN_WORDS = {
   stopAsked: "Infinitary stopped when asked.",
   unasked: (signal: string) => [m.commandRunUnasked({ signal })],
   unaskedHeld: (signal: string) => [m.commandRunUnaskedHeld({ signal })],
+  stopLimit: () => [m.commandRunStopLimit()],
   usage: [
     "Usage: infinitary run [--settings <file>]",
     "Starts Infinitary here with no window, until it is stopped.",

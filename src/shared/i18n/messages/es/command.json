@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "sección, panel, derecha",
   "commandRegionsUp": "Ir a la parte de la ventana de arriba",
   "commandRegionsUpWords": "sección, panel, arriba",
+  "commandRunStopLimit": "La detención tardó demasiado, así que Infinitary terminó sin esperar al resto.",
   "commandRunUnasked": "Infinitary se detuvo tras {signal}, una señal de detención que nadie pidió. Se vuelve a iniciar solo, salvo que lo haya detenido esta computadora, como al cerrar sesión.",
   "commandRunUnaskedHeld": "Infinitary se detuvo tras {signal}, una señal de detención que nadie pidió. Ocurrió demasiadas veces en una hora, así que sigue detenido. Averigua qué envía la señal y luego abre Infinitary para volver a iniciarlo.",
   "commandRunbooksOpenFolder": "Abrir tu carpeta de manuales",

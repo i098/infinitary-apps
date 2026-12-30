@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "okienko, panel, w prawo",
   "commandRegionsUp": "Przejdź do części okna powyżej",
   "commandRegionsUpWords": "okienko, panel, w górę",
+  "commandRunStopLimit": "Zatrzymywanie trwało zbyt długo, dlatego aplikacja Infinitary zakończyła działanie bez czekania na resztę.",
   "commandRunUnasked": "Aplikacja Infinitary zatrzymała się po {signal}, sygnale zatrzymania, o który nikt nie prosił. Uruchomi się ponownie sama, chyba że zatrzymał ją ten komputer, na przykład przy wylogowaniu.",
   "commandRunUnaskedHeld": "Aplikacja Infinitary zatrzymała się po {signal}, sygnale zatrzymania, o który nikt nie prosił. W ciągu godziny zdarzyło się to zbyt często, dlatego pozostaje zatrzymana. Ustal, co wysyła sygnał, a potem otwórz Infinitary, aby uruchomić ją ponownie.",
   "commandRunbooksOpenFolder": "Otwórz swój folder procedur",

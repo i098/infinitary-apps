@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "ペイン, パネル, 右",
   "commandRegionsUp": "ウインドウの上の部分へ移動",
   "commandRegionsUpWords": "ペイン, パネル, 上",
+  "commandRunStopLimit": "停止に時間がかかりすぎたため、Infinitary は残りの処理を待たずに終了しました。",
   "commandRunUnasked": "Infinitary は、依頼の記録がない停止シグナル {signal} で停止しました。ログアウトなどでこのコンピュータが停止させた場合を除き、自動的にもう一度開始します。",
   "commandRunUnaskedHeld": "Infinitary は、依頼の記録がない停止シグナル {signal} で停止しました。1 時間以内に何度も起きたため、停止したままになります。シグナルの送信元を確かめてから、Infinitary を開いてもう一度開始してください。",
   "commandRunbooksOpenFolder": "ランブックのフォルダを開く",

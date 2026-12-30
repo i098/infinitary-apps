@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "窗格, 面板, 右",
   "commandRegionsUp": "前往視窗上方的部分",
   "commandRegionsUpWords": "窗格, 面板, 上",
+  "commandRunStopLimit": "停止花費的時間過長，因此 Infinitary 未等其餘部分完成就結束了。",
   "commandRunUnasked": "Infinitary 收到沒有要求記錄的停止訊號 {signal} 後停止。它會自行重新開始，除非是這台電腦停止了它，例如登出時。",
   "commandRunUnaskedHeld": "Infinitary 收到沒有要求記錄的停止訊號 {signal} 後停止。這在一小時內發生得太頻繁，因此它保持停止。請找出是什麼傳送了該訊號，然後開啟 Infinitary 重新開始。",
   "commandRunbooksOpenFolder": "開啟你的作業手冊資料夾",

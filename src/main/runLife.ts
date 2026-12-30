@@ -7,7 +7,7 @@ import { bootedAt } from "@core/helper/lock";
 import { forgetRunAgentFiles, restartOwnJob } from "@core/helper/runAgent";
 import { type RunPipes, watchRunForce } from "@core/helper/runForce";
 import { userUnitsDir } from "@core/helper/serviceLifecycle";
-import { limitStop } from "@core/helper/stopLimit";
+import { limitLinuxStop, stopStep } from "@core/helper/stopLimit";
 import { RunStops, stopRequested, UNASKED_STOP_EXIT } from "@core/helper/unaskedStop";
 import { type RunInstance, watchRunStop } from "@core/helper/windowsTask";
 import { configureSettingsPath } from "@core/hostEnv";
@@ -118,6 +118,7 @@ export class RunLife {
   /** What the run ends with once its core stopped: its reason, its code and its last lines. */
   end: RunEnd = { reason: "quit", exitCode: 0, lines: [RUN_WORDS.stopped] };
   private endedUpdated = false;
+  private limitUpdatedStop: () => void = () => {};
   /** What a run its own agent started heard of its stop; null for one started by hand and on Windows. */
   private stops: RunStops | null = null;
   /**
@@ -146,9 +147,10 @@ export class RunLife {
     if (this.endedUpdated || this.stopping) return;
     this.endedUpdated = true;
     const lines = reason === "updated" ? RUN_WORDS.updated : RUN_WORDS.restart;
-    process.stdout.write(`${lines.join("\n")}\n`);
     this.exitCode = RUN_UPDATED_EXIT;
     this.end = { reason, exitCode: RUN_UPDATED_EXIT, lines: [...lines] };
+    if (reason === "updated") this.limitUpdatedStop();
+    void stopStep("output", () => process.stdout.write(`${lines.join("\n")}\n`));
     this.stop();
   }
 
@@ -314,19 +316,14 @@ export class RunLife {
       configureSettingsPath(reading.settings.path);
     }
     keepServerUnpaused(app.whenReady());
-    // An update's or restart's end asks launchd for its next start directly, which it may
-    // hold when left to KeepAlive (`restartOwnJob`).
-    const askNextStart = (then: () => void) => {
-      const manager = work.serviceManager;
-      if (this.exitCode === RUN_UPDATED_EXIT && byAgent && manager && "launchctl" in manager)
-        restartOwnJob(
-          manager.launchctl,
-          process.getuid?.() ?? userInfo().uid,
-          runLabelOf(work.place.flavor),
-          then,
-        );
-      else then();
-    };
+    if (hostPlatform() === "linux")
+      this.limitUpdatedStop = () =>
+        limitLinuxStop({
+          exitCode: RUN_UPDATED_EXIT,
+          limitMs: (isDev && Number(settingFrom(process.env, "RUN_STOP_LIMIT_MS"))) || undefined,
+          record: () =>
+            leaveRun({ ...this.end, lines: [...this.end.lines, ...RUN_WORDS.stopLimit()] }),
+        });
     // Electron quits on the first of these; a module loaded later that
     // listens itself (Pi's sign-in store, through signal-exit) would
     // otherwise take the signal and end the process before the core
@@ -334,15 +331,6 @@ export class RunLife {
     this.stop = () => {
       if (this.stopping) return;
       this.stopping = true;
-      if (this.exitCode === RUN_UPDATED_EXIT)
-        limitStop({
-          exitCode: this.exitCode,
-          limitMs: (isDev && Number(settingFrom(process.env, "RUN_STOP_LIMIT_MS"))) || undefined,
-          record: (line, end) => {
-            leaveRun({ ...this.end, lines: [...this.end.lines, line] });
-            askNextStart(end);
-          },
-        });
       app.quit();
     };
     onStopSignals((signal) => {
@@ -430,9 +418,19 @@ export class RunLife {
       this.guard?.stop();
       this.settleSignal();
       leaveRun(this.end);
-      process.stdout.write(`${RUN_WORDS.stopped}\n`, () =>
-        askNextStart(() => app.exit(this.exitCode)),
-      );
+      const manager = work.serviceManager;
+      process.stdout.write(`${RUN_WORDS.stopped}\n`, () => {
+        // An update's or restart's end asks launchd for its next start directly, which it may
+        // hold when left to KeepAlive (`restartOwnJob`).
+        if (this.exitCode === RUN_UPDATED_EXIT && byAgent && manager && "launchctl" in manager)
+          restartOwnJob(
+            manager.launchctl,
+            process.getuid?.() ?? userInfo().uid,
+            runLabelOf(work.place.flavor),
+            () => app.exit(RUN_UPDATED_EXIT),
+          );
+        else app.exit(this.exitCode);
+      });
     });
     return true;
   }

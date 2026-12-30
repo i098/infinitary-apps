@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "جزء, لوحة, يمين",
   "commandRegionsUp": "الانتقال إلى الجزء العلوي من النافذة",
   "commandRegionsUpWords": "جزء, لوحة, أعلى",
+  "commandRunStopLimit": "استغرق الإيقاف وقتًا أطول من اللازم، لذلك انتهى Infinitary دون انتظار ما تبقى.",
   "commandRunUnasked": "توقف Infinitary بعد {signal}، وهي إشارة إيقاف لم يُسجَّل طلب لها. سيبدأ من جديد تلقائيًا ما لم يوقفه هذا الكمبيوتر، كما عند تسجيل الخروج.",
   "commandRunUnaskedHeld": "توقف Infinitary بعد {signal}، وهي إشارة إيقاف لم يُسجَّل طلب لها. تكرر ذلك كثيرًا خلال ساعة، لذلك سيبقى متوقفًا. اكتشف ما يرسل الإشارة، ثم افتح Infinitary ليبدأ من جديد.",
   "commandRunbooksOpenFolder": "فتح مجلد أدلة التشغيل",

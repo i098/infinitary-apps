@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "volet, panneau, droite",
   "commandRegionsUp": "Aller à la partie de la fenêtre au-dessus",
   "commandRegionsUpWords": "volet, panneau, haut",
+  "commandRunStopLimit": "L’arrêt a pris trop de temps, Infinitary s’est donc terminé sans attendre le reste.",
   "commandRunUnasked": "Infinitary s’est arrêté après {signal}, un signal d’arrêt que personne n’a demandé. Il redémarre de lui-même, sauf si cet ordinateur l’a arrêté, comme à la fermeture de session.",
   "commandRunUnaskedHeld": "Infinitary s’est arrêté après {signal}, un signal d’arrêt que personne n’a demandé. C’est arrivé trop souvent en une heure, il reste donc arrêté. Trouvez ce qui envoie le signal, puis ouvrez Infinitary pour le redémarrer.",
   "commandRunbooksOpenFolder": "Ouvrir votre dossier de procédures",

@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import koffi from "koffi";
-import { hostPlatform } from "../platform";
+import { koffiEntry } from "../koffiEntry";
 
 export const STOP_LIMIT_MS = 60_000;
 const RECORD_MS = 5_000;
@@ -19,41 +19,45 @@ export async function stopStep<T>(name: string, work: () => T | Promise<T>): Pro
   }
 }
 
-// i18n-exempt: code the limit's thread runs, and a line of the run's own log
-const THREAD_SOURCE = String.raw`
-const { writeSync } = require("node:fs");
-const { parentPort, workerData } = require("node:worker_threads");
-const { limitMs, recordMs, exitCode } = workerData;
-let steps = [];
-parentPort.on("message", (going) => {
-  steps = going;
-});
-setTimeout(() => {
-  setTimeout(() => process.kill(process.pid, "SIGKILL"), 2 * recordMs);
-  const line =
-    "The stop took longer than " + limitMs / 1000 + " s, so the run ends now with code " +
-    exitCode + ". Still going: " + (steps.join(", ") || "exit") + ".";
-  parentPort.postMessage(line);
-  writeSync(2, "[infinitary] " + line + "\n");
-}, limitMs);
-`;
+const SYSTEM_LIBRARY = "librt.so.1";
 
 // i18n-exempt: native function signatures, never shown to a person.
 const SIGNATURES = {
   find: "void *dlsym(intptr_t library, const char *name)",
   exit: "void _exit(int code)",
-  timeAfter: "uint64_t dispatch_time(uint64_t from, int64_t nanoseconds)",
-  queue: "void *dispatch_get_global_queue(intptr_t kind, uintptr_t flags)",
-  callAt: "void dispatch_after_f(uint64_t at, void *queue, intptr_t value, void *call)",
 };
+
+// i18n-exempt: code the limit's thread runs, and a line of the run's own log
+const THREAD_SOURCE = String.raw`
+const { writeSync } = require("node:fs");
+const { parentPort, workerData } = require("node:worker_threads");
+const { limitMs, recordMs, exitCode, koffiPath, library, exitSignature } = workerData;
+let steps = [];
+parentPort.on("message", (going) => {
+  steps = going;
+});
+setTimeout(() => {
+  setTimeout(() => require(koffiPath).load(library).func(exitSignature)(exitCode), recordMs);
+  try {
+    writeSync(
+      2,
+      "[infinitary] The stop took longer than " + limitMs / 1000 + " s, so the run ends now with code " +
+        exitCode + ". Still going: " + (steps.join(", ") || "exit") + ".\n",
+    );
+  } catch {}
+  parentPort.postMessage("over");
+}, limitMs);
+`;
 
 const CLOCK_MONOTONIC = 1;
 const SIGEV_THREAD = 2;
 
-function endOnLinux(exitCode: number, afterMs: number): () => void {
-  const system = koffi.load("librt.so.1");
+function startExitTimer(
+  system: ReturnType<typeof koffi.load>,
+  exitCode: number,
+  afterMs: number,
+): void {
   const defaultLookup = 0;
-  const exitAddress = system.func(SIGNATURES.find)(defaultLookup, "_exit");
   const event = koffi.struct({
     value: "int64",
     signal: "int",
@@ -79,7 +83,7 @@ function endOnLinux(exitCode: number, afterMs: number): () => void {
       value: exitCode,
       signal: 0,
       notify: SIGEV_THREAD,
-      call: exitAddress,
+      call: system.func(SIGNATURES.find)(defaultLookup, "_exit"),
       attributes: null,
       unused: new Array(32).fill(0),
     },
@@ -99,50 +103,48 @@ function endOnLinux(exitCode: number, afterMs: number): () => void {
       null,
     ) === 0;
   if (!started) throw new Error("the system started no timer");
-  const exit = system.func(SIGNATURES.exit);
-  return () => exit(exitCode);
 }
 
-function endOnMac(exitCode: number, afterMs: number): () => void {
-  const system = koffi.load("/usr/lib/libSystem.B.dylib");
-  const defaultLookup = -2;
-  const exitAddress = system.func(SIGNATURES.find)(defaultLookup, "_exit");
-  const at = system.func(SIGNATURES.timeAfter)(0, afterMs * 1e6);
-  const queue = system.func(SIGNATURES.queue)(0, 0);
-  system.func(SIGNATURES.callAt)(at, queue, exitCode, exitAddress);
-  const exit = system.func(SIGNATURES.exit);
-  return () => exit(exitCode);
+function logFailure(error: unknown): void {
+  // i18n-exempt: the run's own log, never shown to a person.
+  process.stderr.write(`[infinitary] The stop's limit is not whole: ${(error as Error).message}\n`);
 }
 
-function endProcessAfter(exitCode: number, afterMs: number): () => void {
-  const byForce = () => void process.kill(process.pid, "SIGKILL");
+function orLog(work: () => void): void {
   try {
-    const platform = hostPlatform();
-    if (platform === "win32") return byForce;
-    return (platform === "darwin" ? endOnMac : endOnLinux)(exitCode, afterMs);
+    work();
   } catch (error) {
-    // i18n-exempt: the run's own log, never shown to a person.
-    process.stderr.write(`[infinitary] The stop has no timer: ${(error as Error).message}\n`);
-    return byForce;
+    logFailure(error);
   }
 }
 
-export function limitStop(options: {
+export function limitLinuxStop(options: {
   exitCode: number;
   limitMs?: number;
-  record: (line: string, end: () => void) => void;
+  record: () => void;
 }): void {
   const { exitCode, limitMs = STOP_LIMIT_MS, record } = options;
-  const end = endProcessAfter(exitCode, limitMs + RECORD_MS);
-  const thread = new Worker(THREAD_SOURCE, {
-    eval: true,
-    workerData: { limitMs, recordMs: RECORD_MS, exitCode },
+  orLog(() => {
+    const system = koffi.load(SYSTEM_LIBRARY);
+    const exit = system.func(SIGNATURES.exit);
+    orLog(() => startExitTimer(system, exitCode, limitMs + RECORD_MS));
+    const thread = new Worker(THREAD_SOURCE, {
+      eval: true,
+      workerData: {
+        limitMs,
+        recordMs: RECORD_MS,
+        exitCode,
+        koffiPath: koffiEntry(),
+        library: SYSTEM_LIBRARY,
+        exitSignature: SIGNATURES.exit,
+      },
+    });
+    thread.on("message", () => {
+      record();
+      exit(exitCode);
+    });
+    thread.on("error", logFailure);
+    changed = () => thread.postMessage([...going]);
+    changed();
   });
-  thread.on("message", (line: string) => record(line, end));
-  thread.on("error", (error) =>
-    // i18n-exempt: the run's own log, never shown to a person.
-    process.stderr.write(`[infinitary] The stop's thread failed: ${(error as Error).message}\n`),
-  );
-  changed = () => thread.postMessage([...going]);
-  changed();
 }

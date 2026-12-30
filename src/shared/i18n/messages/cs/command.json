@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "podokno, panel, doprava",
   "commandRegionsUp": "Přejít na část okna výše",
   "commandRegionsUpWords": "podokno, panel, nahoru",
+  "commandRunStopLimit": "Zastavení trvalo příliš dlouho, proto se Infinitary ukončila bez čekání na zbytek.",
   "commandRunUnasked": "Infinitary se zastavila po {signal}, signálu k zastavení, o který nebyla požádána. Sama se znovu spustí, pokud ji nezastavil tento počítač, například při odhlášení.",
   "commandRunUnaskedHeld": "Infinitary se zastavila po {signal}, signálu k zastavení, o který nebyla požádána. Během hodiny se to stalo příliš často, proto zůstává zastavená. Zjistěte, co signál posílá, a pak Infinitary otevřete, aby se znovu spustila.",
   "commandRunbooksOpenFolder": "Otevřít složku s vašimi postupy",

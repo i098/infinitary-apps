@@ -265,6 +265,7 @@
   "commandRegionsRightWords": "pane, panel, right",
   "commandRegionsUp": "Go to the part of the window above",
   "commandRegionsUpWords": "pane, panel, up",
+  "commandRunStopLimit": "Stopping took too long, so Infinitary ended without waiting for the rest.",
   "commandRunUnasked": "Infinitary stopped after {signal}, a stop signal it has no request for. It starts again by itself unless this computer stopped it, as at a log out.",
   "commandRunUnaskedHeld": "Infinitary stopped after {signal}, a stop signal it has no request for. That happened too often within an hour, so it stays stopped. Find what sends the signal, then open Infinitary to start it again.",
   "commandRunbooksOpenFolder": "Open your runbooks folder",
