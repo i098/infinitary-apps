@@ -129,7 +129,7 @@ describe("a failed start that found no room", () => {
     await tick();
     const notice = () => JSON.parse(tasks.get(taskId)?.startNotice ?? "null");
     expect(notice()).toMatchObject({
-      reason: expect.stringContaining("Claude allowance for high tasks is spent; it resets"),
+      reason: expect.stringContaining("Claude allowance for hard tasks is spent; it resets"),
       room: { device: "local", resets: reading.resetsAtMs },
     });
     await supervisor.starts.allowanceRead("local");
@@ -157,7 +157,7 @@ describe("a failed start that found no room", () => {
     await started;
     await tick();
     expect(JSON.parse(tasks.get(taskId)?.startNotice ?? "null")).toMatchObject({
-      reason: expect.stringContaining("allowance for high tasks is spent"),
+      reason: expect.stringContaining("allowance for hard tasks is spent"),
       room: { device: "local", resets: reading.resetsAtMs },
     });
     reading.opusLeft = 90;
