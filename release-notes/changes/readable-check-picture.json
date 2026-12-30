@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "readable-check-picture",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Custom connection models that read pictures are no longer marked text-only",
+      "body": "The check that decides Reads pictures now shows each model a larger, smoother picture of two digits. Before, a model that reads ordinary pictures, such as GPT-6.3 Astra, could misread the small one, and its tasks with pictures failed at once. To check the models of a connection you saved earlier, open Edit on it and press Save.",
+      "noPicture": "This changes what the check sends to a model, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

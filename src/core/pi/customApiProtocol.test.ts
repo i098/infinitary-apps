@@ -359,6 +359,30 @@ describe.each(["openai-completions", "openai-responses"] as const)(
       },
     );
 
+    it("outside issue #2673: GPT-6.3 Astra's recorded readings of the check picture prove it reads pictures", async () => {
+      const recordedReadings: Record<string, string> = {
+        "97c96af02c33ea541e17321e4d078a74a44c12a96a2892d65f1f55289696df7b": "17",
+        aa77fa6d1592b5415998bfdc16e15851979a5de5918223a7a1696b24f5a90536: "47",
+      };
+      let requests = 0;
+      const base = await fixture(async (req, res) => {
+        requests++;
+        const [, picture = ""] =
+          /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(JSON.stringify(await bodyOf(req))) ?? [];
+        const shown = createHash("sha256").update(Buffer.from(picture, "base64")).digest("hex");
+        sendCustomStream(
+          res,
+          requests === 1
+            ? callStream("firstmate_echo", '{"text":"FIRSTMATE_CUSTOM_API_OK"}')
+            : textStream(
+                requests === 2 ? "FIRSTMATE_CUSTOM_API_OK" : (recordedReadings[shown] ?? "unknown"),
+              ),
+        );
+      });
+      const proof = await checkCustomApiModel(candidate(base, protocol));
+      expect(proof.readsPictures).toBe(true);
+    });
+
     it("cancellation during the optional picture request cannot activate a late proof", async () => {
       const abort = new AbortController();
       let requests = 0;
