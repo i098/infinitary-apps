@@ -560,15 +560,13 @@ A short closure report still replaces the latest outcome but cannot hide earlier
 Reports, closing choices and exact first-turn briefs are exempt from timeline compaction alongside existing provenance; no historical approval is inferred and no historical builder is restarted.
 So is any event whose data marks it `journal: true`, a record a replay reads back, such as a program's ask answers and its start (`docs/programs.md`).
 
-At dispatch the named verified basis carries its latest report once, as the answer, the reports before it as history (the newest whole, older ones by reference, below), the full card and its full thread, plus the existing saved choice/answer reader.
+At dispatch the named verified basis carries its latest report once, as the answer, and the newest report before it as history.
+It also carries the full card and its full thread, plus the existing saved choice/answer reader.
 No card or thread tail is cut from the implementation handoff.
 An existing `discovered-from` edge also delivers its origin's recorded findings, explicitly labelled provenance, not accepted scope or a basis routing discount.
 That context includes reports, cards and their media, never the origin's working branch or saved code; a finding moved to another project starts from that project's own code.
-Of a source's reports,
-a basis,
-origin or replacement section carries the final answer and the newest report before it whole,
-and one line names the older ones by event with the `tasks` read that returns them (`basisSectionParts`,
-`src/core/orchestrator/intentBrief.ts`).
+A basis, origin or replacement section copies the final answer and the newest report before it whole.
+One line names the older reports by event, with the `tasks` read that returns them (`basisSectionParts`, `src/core/orchestrator/intentBrief.ts`).
 An unsafe data reader may not read the record (`docs/agents-reach.md`, "An unsafe data reader"), so the replacement it starts carries every report whole.
 A verified basis or replacement in the same repository still carries recoverable code; an explicit `branch_from` still selects the starting commit.
 That code, while the source's working copy is present, is the commit it has checked out (`otherCheckedOutBranch`): when its crewmate committed on another branch than the task's own, the brief names that branch, or brings it home from another computer to the source's own ref for it, never the task's branch it left behind; a detached checkout, or a computer that cannot say, hands on the task's own branch, as a story does.
@@ -1414,7 +1412,8 @@ This is a paged presentation of the query, not a storage change or a change to a
 Lists omit this material.
 This is evidence, not authorization interpreted by the host.
 The shared `HANDOFF` contract owns that agent judgment.
-Basis briefs hand over the matching offer as a file they name and quote the answers alongside the full thread, the final answer and the newest report before it; older reports are named by event, for the crewmate to read from the record.
+Basis briefs hand over the matching offer as a file they name and quote the answers alongside the full thread.
+They copy the final answer and the newest report before it, and name older reports by event.
 
 A missing basis on an existing successor can be repaired with `update_task basis` before a separate `start_now` call.
 Only open work that has never started can change its basis; unknown/self references are refused.
