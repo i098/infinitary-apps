@@ -261,8 +261,9 @@ describe("the version a Careful report reads", () => {
       shape: { kind: "review", kind_source: "host:review" },
       createdAt: Date.now(),
     });
+    expect(b.sorts()).toEqual([]);
     await b.endRead(0, "own commits");
-    expect(b.sorts().map(({ rule }) => rule)).not.toContain("careful-unreviewed");
+    await vi.waitFor(() => expect(b.sorts()).toMatchObject([{ rule: "stopped" }]));
   });
 
   it("names no earlier pass once the read carried it to the reported version", async () => {
