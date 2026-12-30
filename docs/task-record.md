@@ -560,7 +560,7 @@ A short closure report still replaces the latest outcome but cannot hide earlier
 Reports, closing choices and exact first-turn briefs are exempt from timeline compaction alongside existing provenance; no historical approval is inferred and no historical builder is restarted.
 So is any event whose data marks it `journal: true`, a record a replay reads back, such as a program's ask answers and its start (`docs/programs.md`).
 
-At dispatch the named verified basis carries its latest report once, as the answer, and every report before it as history, the full card and its full thread, plus the existing saved choice/answer reader.
+At dispatch the named verified basis carries its latest report once, as the answer, the reports before it as history (the newest whole, older ones by reference, below), the full card and its full thread, plus the existing saved choice/answer reader.
 No card or thread tail is cut from the implementation handoff.
 An existing `discovered-from` edge also delivers its origin's recorded findings, explicitly labelled provenance, not accepted scope or a basis routing discount.
 That context includes reports, cards and their media, never the origin's working branch or saved code; a finding moved to another project starts from that project's own code.
@@ -1414,7 +1414,7 @@ This is a paged presentation of the query, not a storage change or a change to a
 Lists omit this material.
 This is evidence, not authorization interpreted by the host.
 The shared `HANDOFF` contract owns that agent judgment.
-Basis briefs hand over the matching offer as a file they name and quote the answers alongside full report and thread history.
+Basis briefs hand over the matching offer as a file they name and quote the answers alongside the full thread, the final answer and the newest report before it; older reports are named by event, for the crewmate to read from the record.
 
 A missing basis on an existing successor can be repaired with `update_task basis` before a separate `start_now` call.
 Only open work that has never started can change its basis; unknown/self references are refused.
