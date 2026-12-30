@@ -711,6 +711,12 @@ describe("the working copies a computer that runs work keeps", () => {
     expect(remade.sha).toBe(first);
     expect(remade.bundle?.sha256).not.toBe(made.bundle.sha256);
 
+    const note = join(dataDir, "bundles", "t-again-branch.bundle.json");
+    const noted = JSON.parse(readFileSync(note, "utf8"));
+    noted.bundle.size += 1;
+    writeFileSync(note, JSON.stringify(noted));
+    expect((await offer([main])).bundle?.size).toBe(remade.bundle?.size);
+
     const whole = await offer([]);
     expect(whole.bundle?.sha256).not.toBe(remade.bundle?.sha256);
 

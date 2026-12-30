@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
-import { readdir, rm, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { rm, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { speaksInfinitaryNames } from "@shared/contractFeatures";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { HERE, PLACE_SAID } from "@shared/deviceNames";
@@ -42,12 +42,13 @@ import { type ClosedCopy, retireClosedCopy, type StayingCopy } from "../computer
 import { DeviceOutOfReachError } from "../connection/connection";
 import { ComputerBehindError, contractChange, listsChange } from "../connection/contractChanges";
 import { runtimeRefusal } from "../environments/runtimeFacts";
+import { entriesOf, kindAt } from "../files/noFollow";
 import { writePiece } from "../files/pieces";
 import { mountsSaid } from "../folderMounts";
 import { KeyedTurns } from "../keyedTurns";
 import { type AppPaths, crewmatePlacedDir } from "../paths";
 import { TaskService } from "../tasks/taskService";
-import { bundleRef, commitOf, takeBundle } from "../workspace/bundles";
+import { bundleRef, commitOf, type MadeBundle, takeBundle } from "../workspace/bundles";
 import { changingCopy, copyReading, knownCopyReading } from "../workspace/copyReadings";
 import { ForgeAuthRequiredError, OrganizationBlocksError } from "../workspace/forgeAuth";
 import { git } from "../workspace/git";
@@ -640,8 +641,8 @@ export class PlacedCopies {
 
   /**
    * Brings the task's branch here from the computer it runs on, before this
-   * Mac's own git reads it - to open, check or merge its change: only the
-   * commits this Mac lacks cross, as a bundle, into `refs/heads/<branch>`
+   * Mac's own git reads it - to open, check or merge its change: the commits
+   * this Mac lacked when the bundle was made cross into `refs/heads/<branch>`
    * of the task's repository here. Answers that repository, where this
    * Mac's git reads the branch: the project's folder now, or this Mac's
    * default workspace for a task with no project. The record names that
@@ -1380,9 +1381,9 @@ export class PlacedCopies {
 
   /**
    * Fetches one of the task's refs there into `to` here, as a bundle of
-   * only what this Mac lacks; answers the commit it points at. A bundle a
-   * link cut goes on from the piece it reached while the same one is offered
-   * (`download`). Writing `to` and then `landed` are one landing (`landing`).
+   * what this Mac lacked when it was made; answers the commit it points at. A
+   * bundle a link cut goes on from the piece it reached while the same one is
+   * offered (`download`). Writing `to` and then `landed` are one landing (`landing`).
    */
   private async take(
     deviceId: string,
@@ -1398,6 +1399,7 @@ export class PlacedCopies {
       { task: taskId, ref, have, ...(branch === undefined ? {} : { branch }) },
     ]);
     const { sha, bundle } = made;
+    await this.dropParts(taskId, ref, bundle);
     if (!sha) return null;
     const own =
       ref === "branch" && to.startsWith("refs/heads/") ? to.slice("refs/heads/".length) : undefined;
@@ -1448,9 +1450,8 @@ export class PlacedCopies {
       return sha;
     }
     const dir = this.arrivingDir(taskId);
-    const file = join(dir, `${ref}-${bundle.sha256}.bundle`);
+    const file = join(dir, partName(ref, bundle));
     const receive = own ? `refs/infinitary/received/${randomUUID()}` : to;
-    await this.dropParts(taskId, ref, basename(file));
     await this.download(deviceId, taskId, ref, bundle.size, dir, file);
     try {
       const from =
@@ -1472,10 +1473,22 @@ export class PlacedCopies {
     return join(this.options.paths.crewmatesDir, taskId, "move");
   }
 
-  private async dropParts(taskId: string, ref: BundledRef, except?: string): Promise<void> {
+  private async dropParts(
+    taskId: string,
+    ref: BundledRef,
+    offered?: MadeBundle["bundle"],
+  ): Promise<void> {
     const dir = this.arrivingDir(taskId);
-    for (const name of await readdir(dir).catch(() => []))
-      if (name.startsWith(`${ref}-`) && name !== except) await rm(join(dir, name), { force: true });
+    const kept = offered && partName(ref, offered);
+    try {
+      if ((await kindAt(dir)) !== "folder") return;
+      for (const { name, kind } of await entriesOf(dir))
+        if (kind === "file" && PART_NAME.exec(name)?.[1] === ref && name !== kept)
+          await rm(join(dir, name), { force: true });
+    } catch (caught) {
+      // i18n-exempt: the developer log
+      this.options.log(`could not remove a cut bundle of ${taskId}: ${messageOf(caught)}`);
+    }
   }
 
   private async download(
@@ -1678,6 +1691,12 @@ export class PlacedCopies {
   private landing<T>(taskId: string, run: () => Promise<T>): Promise<T> {
     return this.landings.run(taskId, run);
   }
+}
+
+const PART_NAME = /^(branch|kept)-\d+-[0-9a-f]{64}\.bundle$/;
+
+function partName(ref: BundledRef, { size, sha256 }: NonNullable<MadeBundle["bundle"]>): string {
+  return `${ref}-${size}-${sha256}.bundle`;
 }
 
 /** A call's name for its reading of the checkout on that computer: a moved task's is read anew. */

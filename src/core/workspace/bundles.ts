@@ -35,7 +35,8 @@ const notedBundleSchema = z.object({
  * Writes `ref` to `file` as a bundle that leaves out what `have` reaches,
  * of the commits this repository has. No bundle when `have` already reaches
  * the ref's commit. With `note`, a file that names the bundle, the one in
- * `file` is answered again while it still serves (`notedBundle`).
+ * `file` is answered again while it still serves (`notedBundle`), so it can
+ * hold commits `have` reaches by now.
  */
 export async function bundleRef(
   repoDir: string,
@@ -85,6 +86,8 @@ async function notedBundle(
     ]).catch(() => undefined);
     if (lacking !== "0") return undefined;
   }
+  const held = await stat(file).catch(() => undefined);
+  if (held?.size !== noted.bundle.size) return undefined;
   const sha256 = await sha256Of(file).catch(() => undefined);
   return sha256 === noted.bundle.sha256 ? noted.bundle : undefined;
 }

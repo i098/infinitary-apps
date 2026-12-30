@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,7 +15,7 @@ import type { ChangePresentationDraft } from "@shared/changePresentation";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { PLACED_COPY_CHUNK_BYTES } from "@shared/work";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
 import {
   adoptHere,
@@ -125,6 +127,62 @@ function footerStory(base: string, head: string): ChangePresentationDraft {
     ) as RiskDeclaration,
     requiredActions: [],
     unfinished: [],
+  };
+}
+
+type Offer = { sha: string; bundle: { size: number; sha256: string } };
+
+async function cutCopy(task: string, homeLog?: (line: string) => void) {
+  const project = await gitProject();
+  const at = await world(() => project.forge(Buffer.alloc(0)), homeLog ? { homeLog } : {});
+  const home = at.home();
+  const { repo } = await adoptHere(home.repos, project.home);
+  model([{ text: "Started on the film." }]);
+  await at.start(task, "Add the film.", repo.id);
+  const work = at.folders(task).work;
+  const started = await git(work, ["rev-parse", "HEAD"]);
+  await expect.poll(() => home.tasks.get(task)?.shape?.home_copy?.sha).toBe(started);
+  await expect.poll(() => home.tasks.get(task)?.activity).toBe("idle");
+
+  const link: {
+    asked: number[];
+    cutAt?: number;
+    offer?: (made: Offer) => Offer;
+    answer?: (piece: object) => object;
+  } = { asked: [] };
+  const ask = home.devices.ask.bind(home.devices);
+  vi.spyOn(home.devices, "ask").mockImplementation(async (deviceId, channel, args, options) => {
+    if (channel === "inf:working-copy:bundle") {
+      const made = await ask(deviceId, channel, args, options);
+      return link.offer ? link.offer(made as Offer) : made;
+    }
+    if (channel !== "inf:working-copy:read") return ask(deviceId, channel, args, options);
+    const [{ offset }] = args as [{ offset: number }];
+    link.asked.push(offset);
+    if (offset === link.cutAt) {
+      link.cutAt = undefined;
+      throw new DeviceOutOfReachError("The connection to that computer went mid-request.");
+    }
+    const piece = await ask(deviceId, channel, args, options);
+    return link.answer ? link.answer(piece as object) : piece;
+  });
+
+  const folder = join(home.paths.crewmatesDir, task, "move");
+  return {
+    home,
+    project,
+    work,
+    started,
+    link,
+    folder,
+    third: 2 * PLACED_COPY_CHUNK_BYTES,
+    branchHere: `refs/heads/${home.tasks.get(task)?.branch}`,
+    partsHere: () => readdirSync(folder),
+    bring: () => home.placed.bringBranchHome(task, true),
+    film: async (message: string) => {
+      writeFileSync(join(work, "film.bin"), randomBytes(2.5 * PLACED_COPY_CHUNK_BYTES));
+      return commit(work, message);
+    },
   };
 }
 
@@ -532,70 +590,137 @@ describe("a task that runs on a computer that runs work", () => {
   });
 
   it("goes on from the piece a cut link reached for the same bundle, and starts at zero for a new one", async () => {
-    const project = await gitProject();
-    const at = await world(() => project.forge(Buffer.alloc(0)));
-    const home = at.home();
-    const { repo } = await adoptHere(home.repos, project.home);
-    model([{ text: "Started on the film." }]);
-    await at.start("t-film", "Add the film.", repo.id);
-    const work = at.folders("t-film").work;
-    const started = await git(work, ["rev-parse", "HEAD"]);
-    await expect.poll(() => home.tasks.get("t-film")?.shape?.home_copy?.sha).toBe(started);
-
-    const branchHere = `refs/heads/${home.tasks.get("t-film")?.branch}`;
+    const { home, project, work, branchHere, bring, film, link, third, partsHere } =
+      await cutCopy("t-film");
     const second = PLACED_COPY_CHUNK_BYTES;
-    const third = 2 * PLACED_COPY_CHUNK_BYTES;
-    const film = async (message: string) => {
-      writeFileSync(join(work, "film.bin"), randomBytes(2.5 * PLACED_COPY_CHUNK_BYTES));
-      return commit(work, message);
-    };
-    const partsHere = () => readdirSync(join(home.paths.crewmatesDir, "t-film", "move"));
-    const ask = home.devices.ask.bind(home.devices);
-    const asked: number[] = [];
-    let cutAt: number | undefined;
-    let shrink = false;
-    vi.spyOn(home.devices, "ask").mockImplementation(async (deviceId, channel, args, options) => {
-      if (channel !== "inf:working-copy:read") return ask(deviceId, channel, args, options);
-      const [{ offset }] = args as [{ offset: number }];
-      asked.push(offset);
-      if (offset === cutAt) {
-        cutAt = undefined;
-        throw new DeviceOutOfReachError("The connection to that computer went mid-request.");
-      }
-      const piece = await ask(deviceId, channel, args, options);
-      return shrink ? { ...(piece as object), size: 1 } : piece;
-    });
-    const bring = () => home.placed.bringBranchHome("t-film", true);
 
     const tip = await film("feat: the film");
-    cutAt = third;
+    link.cutAt = third;
     await expect(bring()).rejects.toThrow("went mid-request");
-    expect(asked.splice(0)).toEqual([0, second, third]);
+    expect(link.asked.splice(0)).toEqual([0, second, third]);
     expect(partsHere()).toHaveLength(1);
     await bring();
-    expect(asked.splice(0)).toEqual([third]);
+    expect(link.asked.splice(0)).toEqual([third]);
     expect(await git(project.home, ["rev-parse", branchHere])).toBe(tip);
     expect(partsHere()).toEqual([]);
 
     await film("feat: a new cut of the film");
-    cutAt = third;
+    link.cutAt = third;
     await expect(bring()).rejects.toThrow("went mid-request");
-    asked.length = 0;
+    link.asked.length = 0;
     writeFileSync(join(work, "late.txt"), "added after the cut\n");
     const late = await commit(work, "feat: late work");
     await bring();
-    expect(asked.splice(0)).toEqual([0, second, third]);
+    expect(link.asked.splice(0)).toEqual([0, second, third]);
     expect(await git(project.home, ["rev-parse", branchHere])).toBe(late);
     expect(partsHere()).toEqual([]);
 
     const last = await film("feat: the last cut of the film");
-    shrink = true;
+    link.answer = (piece) => ({ ...piece, size: 1 });
     await expect(bring()).rejects.toThrow("changed there");
     expect(partsHere()).toEqual([]);
-    shrink = false;
+    link.answer = undefined;
     await bring();
     expect(await git(project.home, ["rev-parse", branchHere])).toBe(last);
+    expect(home.tasks.get("t-film")?.shape?.home_copy?.sha).toBe(last);
   });
+
+  it("keeps a cut bundle's pieces only for an offer of the same size and digest, and removes no file it did not write", async () => {
+    const {
+      home,
+      project,
+      work,
+      started,
+      branchHere,
+      bring,
+      film,
+      link,
+      third,
+      partsHere,
+      folder,
+    } = await cutCopy("t-offers");
+    const cut = async () => {
+      link.cutAt = third;
+      await expect(bring()).rejects.toThrow("went mid-request");
+      return link.asked.splice(0);
+    };
+    const fromZero = [0, PLACED_COPY_CHUNK_BYTES, third];
+
+    const first = await film("feat: the film");
+    expect(await cut()).toEqual(fromZero);
+    const [ofFirst = ""] = partsHere();
+    writeFileSync(join(folder, "branch-notes.txt"), "the person's own notes\n");
+
+    link.offer = (made) => ({ ...made, bundle: { ...made.bundle, size: made.bundle.size + 1 } });
+    await expect(bring()).rejects.toThrow("changed there");
+    expect(link.asked.splice(0)).toEqual([0]);
+    expect(partsHere()).toEqual(["branch-notes.txt"]);
+    link.offer = undefined;
+
+    expect(await cut()).toEqual(fromZero);
+    expect(partsHere().sort()).toEqual([ofFirst, "branch-notes.txt"].sort());
+    await film("feat: another film");
+    expect(await cut()).toEqual(fromZero);
+    expect(partsHere()).toHaveLength(2);
+    expect(partsHere()).not.toContain(ofFirst);
+    await git(work, ["reset", "--quiet", "--hard", first]);
+    expect(await cut()).toEqual(fromZero);
+    expect(partsHere()).toHaveLength(2);
+
+    await git(work, ["reset", "--quiet", "--hard", started]);
+    await bring();
+    expect(link.asked).toEqual([]);
+    expect(await git(project.home, ["rev-parse", branchHere])).toBe(started);
+    expect(partsHere()).toEqual(["branch-notes.txt"]);
+
+    const elsewhere = scratchDir("infinitary-linked-move-");
+    const theirs = ["branch-notes.txt", ofFirst].sort();
+    for (const name of theirs) writeFileSync(join(elsewhere, name), "kept elsewhere\n");
+    rmSync(folder, { recursive: true });
+    symlinkSync(elsewhere, folder, "junction");
+    const last = await film("feat: the last film");
+    await bring();
+    expect(await git(project.home, ["rev-parse", branchHere])).toBe(last);
+    expect(readdirSync(elsewhere).sort()).toEqual(theirs);
+    expect(home.tasks.get("t-offers")?.shape?.home_copy?.sha).toBe(last);
+  });
+
+  it.each(["retired", "discarded"] as const)(
+    "finishes a working copy %s there when a cut bundle's pieces cannot be removed here",
+    async (how) => {
+      const task = `t-${how}`;
+      const lines: string[] = [];
+      const { home, project, work, started, branchHere, bring, film, link, third, folder } =
+        await cutCopy(task, (line) => lines.push(line));
+      await film("feat: the film");
+      link.cutAt = third;
+      await expect(bring()).rejects.toThrow("went mid-request");
+      if (how === "retired") await git(work, ["reset", "--quiet", "--hard", started]);
+      else {
+        const common = await git(work, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+        const blocked = join(common, keptRefFor(task));
+        mkdirSync(blocked, { recursive: true });
+        writeFileSync(join(blocked, "in-the-way"), "");
+      }
+      chmodSync(folder, 0o500);
+      onTestFinished(() => chmodSync(folder, 0o700));
+
+      home.tasks.close(task, { status: "dropped", reason: "cancelled", actor: "captain" });
+      if (how === "discarded") {
+        await expect
+          .poll(() => home.tasks.timeline(task).map((event) => event.text))
+          .toContainEqual(expect.stringContaining("working copy kept"));
+        expect(await home.placed.retireClosedCopy(task, { discard: true })).toBe("removed");
+      }
+
+      await expect.poll(() => home.tasks.get(task)?.workspaceState).toBe("removed");
+      await expect
+        .poll(() => git(project.home, ["for-each-ref", branchHere, checkedOutRefFor(task)]))
+        .toBe("");
+      expect(existsSync(work)).toBe(false);
+      expect(lines).toContainEqual(expect.stringContaining("could not remove a cut bundle"));
+    },
+  );
 
   // INF-5142 part 5: a task branching from work kept here on a branch git
   // takes but the transfer order's letters do not, such as release/1.2.

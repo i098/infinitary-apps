@@ -984,9 +984,10 @@ export class WorkingCopies {
 
   /**
    * One of the task's refs as a bundle for the home, leaving out what it
-   * has (`inf:working-copy:bundle`): the bundle stays in `bundles/` for the
-   * home to read, and is the answer again while the ref's commit is the
-   * same, until the next one of that ref, or until the task retires.
+   * had when the bundle was made (`inf:working-copy:bundle`): the bundle
+   * stays in `bundles/` for the home to read, and is the answer again while
+   * the ref's commit is the same, until the next one of that ref, or until
+   * the task retires.
    */
   bundle(
     task: string,

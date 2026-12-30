@@ -1486,7 +1486,7 @@ The home's own working copies and each computer's that runs work go by the same 
   Two tasks of the project may seed it one after the other, so `inf:working-copy:prepare` with `local` checks only that the commit it names is here.
   `SEEDED_REF` counts as merged work where this computer reads what a working copy holds that never merged, so only the task's own commits are kept and brought home.
 - **Its work, as a bundle.**
-  `inf:working-copy:bundle` writes the task's branch or its kept commit as a git bundle in `bundles/`, leaving out the commits the home says it has, or answers that the home has that commit already; `inf:working-copy:read` reads it to the home in pieces of `PLACED_COPY_CHUNK_BYTES`.
+  `inf:working-copy:bundle` writes the task's branch or its kept commit as a git bundle in `bundles/`, leaving out the commits the home said it had when the bundle was made, or answers that the home has that commit already; `inf:working-copy:read` reads it to the home in pieces of `PLACED_COPY_CHUNK_BYTES`.
   With `branch`, it bundles another branch of the working copy's repository in place of the task's own: one the crewmate checked out to deliver (INF-2490).
   `inf:working-copy:status` answers, with what the working copy holds, the branch it has checked out and that commit (`checkedOut`).
   One reading answers that branch, that commit and whether work is left to commit there (`checkedOut.dirty`, `checkoutOf`, `src/core/workspace/git.ts`), untracked files included whatever the repository's settings, as the home reads its own checkout.
@@ -1528,7 +1528,7 @@ The home's own working copies and each computer's that runs work go by the same 
   A review of such a task reads the new address's default branch through that remote ("Independent reviews", "Code to read").
   An older computer must update before continuing placed project work because it cannot verify the working copy’s effective fetch and push destinations.
 - **Reading its branch here.**
-  Before this Mac's own git reads a placed task's branch - to open its change, to check a declared repair, to merge it, to merge it locally - the branch is brought home as a bundle of only the commits this Mac lacks, into `refs/heads/<branch>` of the task's repository here (`bringBranchHome`, called by `ChangeContext`, `ChangePublication` and `SettleService`).
+  Before this Mac's own git reads a placed task's branch - to open its change, to check a declared repair, to merge it, to merge it locally - the branch is brought home as a bundle of the commits this Mac lacked when it was made, into `refs/heads/<branch>` of the task's repository here (`bringBranchHome`, called by `ChangeContext`, `ChangePublication` and `SettleService`).
   The verified bundle arrives on a private ref first.
   The home marks the task’s own branch, refuses a name another branch occupies, and updates only the ref value it checked.
   Older transfers can reuse the task’s recorded home commit.
