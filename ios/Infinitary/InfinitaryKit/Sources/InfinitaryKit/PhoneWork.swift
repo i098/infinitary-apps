@@ -333,7 +333,7 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
         if startAttempt?.phase == "preparing" || startAttempt?.phase == "checking" { return PhoneMessages.phoneWorkStateStarting() }
         if !blockedBy.isEmpty { return PhoneMessages.phoneWorkStateWaitingOnTask() }
         // Working though no crewmate holds it, as the Mac's row and summary read a task handed to the first mate.
-        if status == "open" && firstmate == "handed" { return "\(PhoneMessages.phoneWorkStateWorking()) · \(PhoneMessages.taskStatusWithFirstmate())" }
+        if status == "open" && firstmate == "handed" { return "\(PhoneMessages.phoneWorkStateWorking())\(PhoneWords.factGap)\(PhoneMessages.taskStatusWithFirstmate())" }
         if status == "open" { return startPolicy == "on-request" ? PhoneMessages.phoneWorkStateBacklog() : PhoneMessages.phoneWorkStateQueued() }
         switch activity {
         case "running": return PhoneMessages.phoneWorkStateWorking()
@@ -846,6 +846,24 @@ extension PhoneTask.StartNotice {
         self.init(reason: PhoneWords.line(try notice.decode(String.self, forKey: .reason), said: nil, here: true,
                                           home: decoder.userInfo[.phoneHome] as? String),
                   retries: try notice.decodeIfPresent(Bool.self, forKey: .retries))
+    }
+}
+
+extension PhoneTask.RunsOn {
+    private enum Keys: String, CodingKey { case label, labelSaid, source, reason, reasonSaid }
+
+    /// Where a task runs is always the computer's own words: its label and reason are worded from the facts beside
+    /// them, and the computer's this computer names that computer, never the phone (`PhoneWords.line`).
+    public init(from decoder: Decoder) throws {
+        let runsOn = try decoder.container(keyedBy: Keys.self)
+        let home = decoder.userInfo[.phoneHome] as? String
+        let reason = try runsOn.decodeIfPresent(String.self, forKey: .reason)
+        self.init(
+            label: PhoneWords.line(try runsOn.decode(String.self, forKey: .label),
+                                   said: (try? runsOn.decodeIfPresent(PhoneSaid.self, forKey: .labelSaid)) ?? nil, here: true, home: home),
+            source: try runsOn.decode(String.self, forKey: .source),
+            reason: reason.map { PhoneWords.line($0, said: (try? runsOn.decodeIfPresent(PhoneSaid.self, forKey: .reasonSaid)) ?? nil,
+                                                 here: true, home: home) })
     }
 }
 

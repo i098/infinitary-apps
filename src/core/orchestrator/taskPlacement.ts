@@ -338,6 +338,20 @@ export class TaskPlacement {
   }
 
   /**
+   * Each model placed at a level, with why it cannot take new work of the
+   * task's project where that would run (`machine` null for this Mac), as a
+   * plan's settings menu lists them (`BuildMenus`); undefined with no
+   * routing or an unread computer.
+   */
+  async placedModels(
+    machine: string | null,
+    taskId: string,
+  ): Promise<ReturnType<Router["switchModels"]> | undefined> {
+    const prepared = await this.prepared(machine, { taskId });
+    return prepared?.router.switchModels("", { kind: "implement" }, prepared.options);
+  }
+
+  /**
    * The router and its options where work would run (`machine` null for
    * this Mac, whose own sign-ins need no pool); undefined with no routing
    * or a computer that has said nothing of its sign-ins.
@@ -521,7 +535,13 @@ export class TaskPlacement {
     // would seed its copy from its default workspace (docs/agents-reach.md).
     if (!record.repoId) return isUnsafeDataReader(record);
     const repo = this.options.repos.get(record.repoId);
-    return !repo || runsHereOnly(repo) !== null;
+    return !repo || this.hereOnly(record, repo) !== null;
+  }
+
+  /** `runsHereOnly` for one task: once begun, its commands keep the place they have, whatever its project says by then. */
+  private hereOnly(record: PlacementRecord, repo: RepoView): string | null {
+    const runsIn = record.startedAt ? record.runsIn : repo.runsIn;
+    return runsHereOnly({ kind: repo.kind, runsIn });
   }
 
   /** The project's Runs on for a task of its, or null where it runs on this Mac. */
@@ -666,7 +686,7 @@ export class TaskPlacement {
     if (record.repoId && !repo) return `${handle} has no project, so it runs on ${HERE.this}.`;
     if (repo?.kind === "personal")
       return `${handle} builds in your personal workspace, which stays on ${HERE.this}.`;
-    const here = repo ? runsHereOnly(repo) : null;
+    const here = repo ? this.hereOnly(record, repo) : null;
     if (repo && here) return `${handle} is in ${repo.name}. ${here}`;
     if (ask === AUTOMATIC_COMPUTER && !record.repoId)
       return "Automatic needs a project that can run on another computer.";
@@ -703,6 +723,18 @@ export class TaskPlacement {
     if (!record.deviceId && !record.repoId && !this.ownRunsOn(record)) return undefined;
     const settled = TaskService.isClosed(record) || this.placeSettled(record);
     const place = this.runsOnPlace(record, settled);
+    const waiting = !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER;
+    const wait = record.shape?.placement_wait ?? UNCOMPARED_WAIT;
+    const reason: { text: string; said?: Said | undefined } | undefined = record.placement
+      ? saidLine(placementReasonSaid(record.placement.snapshot))
+      : !waiting
+        ? undefined
+        : record.startPolicy === "when-ready"
+          ? { text: waitWords(wait), said: wait.said }
+          : {
+              text: "Your first mate chooses a computer when this task starts. It stays there.",
+              said: said("recordRunsOnAutomaticReason"),
+            };
     return {
       label:
         place.kind === "automatic"
@@ -710,20 +742,21 @@ export class TaskPlacement {
           : place.kind === "here"
             ? HERE.This
             : place.label,
-      source: this.ownRunsOn(record)?.from ?? "project",
-      ...(record.placement
-        ? {
-            reason: wordedLine(saidLine(placementReasonSaid(record.placement.snapshot))),
-            candidates: placementCandidateLines(record.placement.snapshot),
-          }
-        : !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
-          ? {
-              reason:
-                record.startPolicy === "when-ready"
-                  ? waitWords(record.shape?.placement_wait ?? UNCOMPARED_WAIT)
-                  : "Your first mate chooses a computer when this task starts. It stays there.",
-            }
+      ...(place.kind === "automatic"
+        ? { labelSaid: said("recordRunsOnAutomatic") }
+        : place.kind === "here"
+          ? { labelSaid: said("recordRunsOnThisComputer") }
           : {}),
+      source: this.ownRunsOn(record)?.from ?? "project",
+      ...(reason
+        ? {
+            reason: record.placement ? wordedLine(reason) : reason.text,
+            ...(reason.said ? { reasonSaid: reason.said } : {}),
+          }
+        : {}),
+      ...(record.placement
+        ? { candidates: placementCandidateLines(record.placement.snapshot) }
+        : {}),
     };
   }
 
