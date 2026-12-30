@@ -87,6 +87,17 @@ function socketInodes(table: string, ends: LoopbackEnds): Set<string> {
   return inodes;
 }
 
+export async function firstProcPeer(
+  pids: readonly number[],
+  sockets: ReadonlySet<string>,
+  openFiles: (pid: number) => Promise<string[]> = procOpenFiles,
+): Promise<number[]> {
+  for (const pid of pids) {
+    if ((await openFiles(pid)).some((target) => sockets.has(target))) return [pid];
+  }
+  return [];
+}
+
 async function procPeers(ends: LoopbackEnds): Promise<number[] | null> {
   let inodes: Set<string>;
   try {
@@ -97,11 +108,7 @@ async function procPeers(ends: LoopbackEnds): Promise<number[] | null> {
   const pids = await procPids();
   if (!pids || inodes.size === 0) return null;
   const sockets = new Set([...inodes].map((inode) => `socket:[${inode}]`));
-  const peers: number[] = [];
-  // One program at a time, so a reading cannot use up the app's open files.
-  for (const pid of pids)
-    if ((await procOpenFiles(pid)).some((target) => sockets.has(target))) peers.push(pid);
-  return peers;
+  return firstProcPeer(pids, sockets);
 }
 
 /**
