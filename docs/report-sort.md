@@ -350,7 +350,16 @@ A report whose work still runs does not (`workStillRuns`, INF-11936): one that n
 A check-back counts on its own, as it does for the open review's return, since its timer becomes the moving witness only when the turn ends, after a mid-turn relay has read it.
 When another row still wakes on such a report, such as `needs_firstmate` beside its check-back, the wake says the builder is not done with that version and asks the first mate to start no review until that next report (`held` on its `carefulUnreviewed`).
 Unread proof is the exception: row 0d wakes on a check-back report too and asks for the review that reads the proof, so that wake keeps the plain words that ask for the review.
-A Careful builder's report call reads the version its branch holds commits of its own at (`ReportIntake.noteCommittedVersion`: commits not yet on the default branch, at the commit its working copy has checked out, after carrying a passed review to it when it is the same change, as publication does) once the report counts, before the turn ends, so the sort at the turn's end usually has it and decides at once; the version is kept on the crewmate's runtime only, so a restart forgets it until the next report, and a review started or a verdict recorded since that read leaves the kept version owing nothing until the next report reads it again.
+A Careful builder's report call reads the version its branch holds commits of its own at (`ReportIntake.noteCommittedVersion`:
+commits not yet on the default branch,
+at the commit its working copy has checked out,
+after carrying a passed review to it when it is the same change,
+as publication does) once the report counts,
+before the turn ends,
+so the sort at the turn's end usually has it and decides at once;
+the version is kept on the crewmate's runtime only,
+so a restart forgets it until the next report,
+and a review started or a verdict recorded since that read leaves the kept version owing nothing until the next report reads it again.
 The call waits 5 seconds at most for that read, so a slow one does not hold the receipt past the command's own 60 second limit.
 A report that carries a validation record waits without a limit for that record's own git reads first, since they can refuse it.
 A version read that takes longer goes on, and the sort at the turn's end waits for it, 60 seconds at most, before it decides.
