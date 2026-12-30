@@ -292,6 +292,7 @@ A data folder removed while its flavor's custody items remain opens as `tampered
 Each value is a record under the selected Secrets home's `values/` directory, sealed with AES-256-GCM under a key derived from the root (HKDF-SHA256) and bound to its own metadata.
 The existing home is `<userData>/secrets`; a recovered home is `<userData>/secrets/recovered/<generation>`, selected only by its native custody item.
 Each record's metadata carries a check under a separate derived key, so a relabelled or re-versioned file is left out rather than shown or repaired.
+A list reads and checks every record on disk each time, up to 64 files at one time (`RECORDS_READ_AT_ONCE`), so a busy main thread delays it by a few turns, not by several turns for each file.
 Adding or replacing a value writes a private temporary file, syncs it, renames it over the old record and syncs the folder, and raises the version.
 There is no reveal: the owner opens a value only to deliver it to an approved recipient, or for the person's Copy value ("Copying a value").
 The protected owner serializes replacements and compares both the displayed version and an opaque revision derived from the exact sealed record before writing.

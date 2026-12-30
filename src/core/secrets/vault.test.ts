@@ -119,6 +119,32 @@ describe("sealed vault", () => {
     expect(await vault.open("prod-deploy")).toBeUndefined();
   });
 
+  it("checks a record again at every list and every use, after it was damaged or replaced on disk", async () => {
+    const dir = scratchDir("secrets-vault-");
+    const { keys } = await openKeys();
+    const vault = new SecretVault(dir, keys);
+    const older = await vault.put("staging-deploy", "Staging deploy", Buffer.from("old"));
+    const [file] = readdirSync(join(dir, "values"));
+    if (!file) throw new Error("one record expected");
+    const path = join(dir, "values", file);
+    const olderRecord = readFileSync(path, "utf8");
+    const newer = await vault.put("staging-deploy", "Staging deploy", Buffer.from(TOKEN));
+    const newerRecord = readFileSync(path, "utf8");
+    const listedAndOpened = async () => ({
+      listed: await vault.list(),
+      opened: (await vault.open("staging-deploy"))?.value.toString(),
+    });
+    expect(await listedAndOpened()).toEqual({ listed: [newer], opened: TOKEN });
+    writeFileSync(path, newerRecord.replace('"version":2', '"version":3'));
+    expect(await listedAndOpened()).toEqual({ listed: [], opened: undefined });
+    writeFileSync(path, olderRecord);
+    expect(await listedAndOpened()).toEqual({ listed: [older], opened: "old" });
+    writeFileSync(path, newerRecord.slice(0, -1));
+    expect(await listedAndOpened()).toEqual({ listed: [], opened: undefined });
+    writeFileSync(path, newerRecord);
+    expect(await listedAndOpened()).toEqual({ listed: [newer], opened: TOKEN });
+  });
+
   it("opens nothing under a different root", async () => {
     const dir = scratchDir("secrets-vault-");
     await new SecretVault(dir, (await openKeys()).keys).put(

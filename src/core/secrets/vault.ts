@@ -66,6 +66,8 @@ export type SecretMetadataInput = {
  */
 type Stored = { entry: Omit<VaultEntry, "revision">; mac: string; sealed: string };
 
+export const RECORDS_READ_AT_ONCE = 64;
+
 /**
  * Derived, not persisted: old sealed records retain their authenticated encoding,
  * and only the fields this version understands leave the record.
@@ -125,10 +127,13 @@ export class SecretVault {
 
   /** Every intact record's metadata. A record that fails its check is left out, never repaired. */
   async list(): Promise<VaultEntry[]> {
+    const folder = join(this.dir, "values");
+    const files = await recordFiles(folder);
     const entries: VaultEntry[] = [];
-    for (const file of await recordFiles(join(this.dir, "values"))) {
-      const stored = await this.read(join(this.dir, "values", file));
-      if (stored) entries.push(metadata(stored));
+    for (let from = 0; from < files.length; from += RECORDS_READ_AT_ONCE) {
+      const together = files.slice(from, from + RECORDS_READ_AT_ONCE);
+      const records = await Promise.all(together.map((file) => this.read(join(folder, file))));
+      for (const stored of records) if (stored) entries.push(metadata(stored));
     }
     return entries.sort((a, b) => a.ref.localeCompare(b.ref));
   }
