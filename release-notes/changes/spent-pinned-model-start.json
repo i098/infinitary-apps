@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "spent-pinned-model-start",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task no longer stops on a pinned model whose allowance is used up",
+      "body": "When a model under Try first in Settings has used up its allowance, new tasks now go to your next pinned model, then to the models in your levels. Before, the task could not start and stayed in the backlog, even after the allowance reset. When no model has allowance left, the task says when it resets and starts by itself once there is room.",
+      "noPicture": "No screen changes: the task's existing could not start line now names the reset.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

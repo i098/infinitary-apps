@@ -138,6 +138,94 @@ describe("route", () => {
     expect(decision.reasons.join(" ")).toContain("pinned");
   });
 
+  const spentPin = { provider: "openrouter", id: "kimi-k2" };
+
+  it("chooses by level when the only saved pin's allowance is spent, and records the pin as used up", () => {
+    const usual = route({ catalog, available, slotted, pins: [], bucket: "high" });
+    const decision = route({ catalog, available, slotted, pins: [spentPin], bucket: "high" });
+    expect(decision.choice).toEqual(usual.choice);
+    expect(decision.decidedBy).not.toBe("pin");
+    expect(decision.reasons).toContain(
+      "skipped the pinned openrouter/kimi-k2: its allowance is spent",
+    );
+    expect(decision.candidates.find((candidate) => candidate.model === "kimi-k2")?.outcome).toBe(
+      "used-up",
+    );
+  });
+
+  it("names a spent pin on no level as why nothing serves, so its start waits for that allowance", () => {
+    const decision = route({
+      catalog,
+      available: [spentPin],
+      slotted: [],
+      pins: [spentPin],
+      bucket: "high",
+    });
+    expect(decision.choice).toBeUndefined();
+    expect(decision.candidates).toEqual([
+      expect.objectContaining({
+        provider: "openrouter",
+        model: "kimi-k2",
+        status: "skipped: exhausted at high",
+        outcome: "used-up",
+      }),
+    ]);
+  });
+
+  it("takes the first saved pin with room, and the level's choice with none, for every pin order and allowance", () => {
+    const allowances = {
+      room: { effectivePercentRemaining: 50 },
+      spent: { effectivePercentRemaining: 0 },
+      credits: { effectivePercentRemaining: 0, onCredits: true },
+      unread: undefined,
+    };
+    const states = Object.keys(allowances) as (keyof typeof allowances)[];
+    const models = available.slice(1);
+    const orders = models.flatMap((first) => [
+      [first],
+      ...models
+        .filter((second) => second !== first)
+        .flatMap((second) => [
+          [first, second],
+          [first, second, ...models.filter((third) => third !== first && third !== second)],
+        ]),
+    ]);
+    let cases = 0;
+    for (const pins of orders)
+      for (const one of states)
+        for (const two of states)
+          for (const three of states) {
+            const stateOf = new Map(models.map((model, at) => [model.id, [one, two, three][at]]));
+            const read = catalog.flatMap((row) => {
+              const state = stateOf.get(row.id);
+              if (!state) return [row];
+              return allowances[state] ? [{ ...row, ...allowances[state] }] : [];
+            });
+            const routed = (saved: typeof pins) =>
+              route({ catalog: read, available, slotted, pins: saved, bucket: "high" }).choice;
+            expect(routed(pins), `${pins.map((pin) => pin.id)} at ${[one, two, three]}`).toEqual(
+              pins.find((pin) => stateOf.get(pin.id) !== "spent") ?? routed([]),
+            );
+            cases += 1;
+          }
+    expect(cases).toBe(15 * 64);
+  });
+
+  it("never takes a saved pin in place of a spent model the task named", () => {
+    const decision = route({
+      catalog,
+      available,
+      slotted,
+      named: spentPin,
+      pins: [{ provider: "claude", id: "gpt-4.1" }],
+      bucket: "high",
+    });
+    expect(decision.choice).toBeUndefined();
+    expect(decision.reasons).toContain(
+      "skipped the named openrouter/kimi-k2: its allowance is spent",
+    );
+  });
+
   it("skips a saved pin onto a provider this build no longer offers", () => {
     // A Cursor pin written before Cursor left the catalog: even were a
     // leftover model still in the pool, the pin never routes to it.

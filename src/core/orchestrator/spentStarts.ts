@@ -104,15 +104,20 @@ export class NoModel extends Error {
 }
 
 /**
- * Why a start on this Mac found no model: a spent allowance names itself
- * (`SpentStart`); otherwise the captain checks the accounts.
+ * Why a start on this Mac found no model, or no account for the model it was
+ * routed to (`cause`): a spent allowance names itself (`SpentStart`);
+ * otherwise the captain checks the accounts.
  */
-export function noModelHere(routed: RouteResult): Error {
+export function noModelHere(
+  routed: RouteResult | undefined,
+  // i18n-exempt: a start's failure, served to the first mate's model and kept as the reason
+  cause = "No signed-in model can take this task now.",
+): Error {
   return (
-    spentStartError(routed, LOCAL_MACHINE_ID, HERE.This, m.cardSpentStartHere()) ??
+    (routed && spentStartError(routed, LOCAL_MACHINE_ID, HERE.This, m.cardSpentStartHere())) ??
     // i18n-exempt: a start's failure, served to the first mate's model and kept as the reason
     new NoModel(
-      "No signed-in model can take this task now. Check your accounts and their allowance in Settings → Intelligence.",
+      `${cause} Check your accounts and their allowance in Settings → Intelligence.`,
       LOCAL_MACHINE_ID,
     )
   );

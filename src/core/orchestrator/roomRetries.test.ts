@@ -17,26 +17,35 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import {
   LOCAL,
+  opus,
   type SpentReading,
   spentClaudeRouter,
 } from "../../../tests/helpers/spentClaudeRouter";
 
+import { SettingsStore } from "../storage/settingsStore";
 import { spentStartCardId } from "./spentStarts";
 
 fakeCrewTimersEachTest();
 
 const HOUR = 60 * 60 * 1000;
 
-function world(local?: SpentReading["local"]) {
+function world(
+  local?: SpentReading["local"],
+  picked?: { selectForSpawn: (reading: SpentReading) => string | undefined; pin?: boolean },
+) {
   const reading: SpentReading = {
     resetsAtMs: Date.now() + 3 * HOUR,
     ...(local ? { local } : {}),
   };
   const harness = setup(fakeCrewmate(), {
-    realRouter: (db) => spentClaudeRouter(db, reading),
+    realRouter: (db) => {
+      if (picked?.pin)
+        new SettingsStore(db).setRoutingSettings({ dynamicRouting: true, pins: [opus] });
+      return spentClaudeRouter(db, reading);
+    },
     accountlessServes: () => local !== undefined,
     accounts: {
-      selectForSpawn: () => "acct_claude",
+      selectForSpawn: () => (picked ? picked.selectForSpawn(reading) : "acct_claude"),
       reselectForResume: () => ({ changed: false }),
       labelOf: () => "Claude",
     },
@@ -108,5 +117,54 @@ describe("a failed start that found no room", () => {
     expect(opWakes.filter((sent) => sent.line.includes("has room again before its reset"))).toEqual(
       [],
     );
+  });
+
+  it("waits for a model pinned in Settings, spends no try on a reading with nothing left, and starts once it has room", async () => {
+    const { commission, supervisor, reading, sessionSpecs, tasks } = world(undefined, {
+      pin: true,
+      selectForSpawn: (read) => (read.opusLeft ? "acct_claude" : undefined),
+    });
+    const { taskId, started } = await commission("Rework the sync engine");
+    await started;
+    await tick();
+    const notice = () => JSON.parse(tasks.get(taskId)?.startNotice ?? "null");
+    expect(notice()).toMatchObject({
+      reason: expect.stringContaining("Claude allowance for high tasks is spent; it resets"),
+      room: { device: "local", resets: reading.resetsAtMs },
+    });
+    await supervisor.starts.allowanceRead("local");
+    await supervisor.watch.sweepGates(Date.now());
+    await tick();
+    expect(tasks.get(taskId)).toMatchObject({ status: "open", startPolicy: "on-request" });
+    expect(notice().room.tried).toBeUndefined();
+    reading.opusLeft = 90;
+    await supervisor.starts.allowanceRead("local");
+    await supervisor.watch.sweepGates(Date.now());
+    await tick();
+    expect(tasks.get(taskId)?.status).toBe("active");
+    expect(sessionSpecs.map((spec) => spec.model)).toEqual([opus]);
+  });
+
+  it("keeps the reset when the allowance is spent between the model's choice and the account's", async () => {
+    const { commission, supervisor, reading, sessionSpecs, tasks } = world(undefined, {
+      selectForSpawn: (read) => {
+        if (sessionSpecs.length === 0 && read.opusLeft === 1) read.opusLeft = 0;
+        return read.opusLeft ? "acct_claude" : undefined;
+      },
+    });
+    reading.opusLeft = 1;
+    const { taskId, started } = await commission("Rework the sync engine");
+    await started;
+    await tick();
+    expect(JSON.parse(tasks.get(taskId)?.startNotice ?? "null")).toMatchObject({
+      reason: expect.stringContaining("allowance for high tasks is spent"),
+      room: { device: "local", resets: reading.resetsAtMs },
+    });
+    reading.opusLeft = 90;
+    await supervisor.starts.allowanceRead("local");
+    await supervisor.watch.sweepGates(Date.now());
+    await tick();
+    expect(tasks.get(taskId)?.status).toBe("active");
+    expect(sessionSpecs).toHaveLength(1);
   });
 });

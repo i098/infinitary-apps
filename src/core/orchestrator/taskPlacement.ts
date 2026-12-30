@@ -278,7 +278,7 @@ export class TaskPlacement {
     return model ? `${model.provider}/${model.id}` : undefined;
   }
 
-  private async onLadder(
+  async onLadder(
     deviceId: string,
     shape: WorkShape,
     taskId?: string,
