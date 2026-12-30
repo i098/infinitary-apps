@@ -1260,6 +1260,42 @@ describe("the basis section (Task B, captain F3 A)", () => {
     );
   });
 
+  it("copies the newest earlier report and names the older ones by event with the read that returns them", () => {
+    const reports = [
+      { event_id: 11, text: "First survey: the pager loses its place." },
+      { event_id: 12, text: "Second survey: the list redraws twice." },
+      { event_id: 15, text: "Full specification: stable external pager." },
+      { event_id: 19, text: facts.outcome },
+    ];
+    for (const source of ["basis", "origin", "replacement"] as const) {
+      const parts = basisSectionParts({ ...facts, taskId: "ans9", reports }, source);
+      const section = briefText(parts);
+      expect(section).toContain(
+        "Its earlier reports in chronological order (history, not additional approval):\nOlder ones are on its record, not copied here, by report event: 11, 12. Read them with the infinitary-task-axi tasks query, key FM3K-12, field reports, when your work turns on them.\nReport event 15:\nFull specification: stable external pager.",
+      );
+      expect(section).toContain(`Its report - the final answer it recorded:\n${facts.outcome}`);
+      expect(section).not.toContain("First survey");
+      expect(section).not.toContain("Second survey");
+      expect(parts.filter((part) => typeof part !== "string")).toEqual([
+        { taskId: "ans9", eventId: 19, text: facts.outcome },
+        { taskId: "ans9", eventId: 15, text: "Full specification: stable external pager." },
+      ]);
+    }
+  });
+
+  it("keeps the newest report whole when the final answer is not one of the reports", () => {
+    const section = renderBasisSection({
+      ...facts,
+      reports: [
+        { event_id: 11, text: "First survey: the pager loses its place." },
+        { event_id: 12, text: "Second survey: the list redraws twice." },
+      ],
+    });
+    expect(section).toContain("by report event: 11. Read them");
+    expect(section).toContain("Report event 12:\nSecond survey: the list redraws twice.");
+    expect(section).not.toContain("First survey");
+  });
+
   // INF-11899's plan, part b: a review's basis names where the builder's reports are instead of
   // copying them, since its review assignment carries the newest.
   it("copies none of a reviewed builder's reports and names how many its record holds", () => {

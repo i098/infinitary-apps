@@ -205,6 +205,58 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
     }
   });
 
+  it.each([
+    { crewmate: "a crewmate that may read the record", reader: false },
+    { crewmate: "an unsafe data reader, which may not", reader: true },
+  ])(
+    "hands $crewmate the older reports of the work it replaces where it can read them",
+    async ({ reader }) => {
+      const crewmate = fakeCrewmate();
+      const { supervisor, tasks } = setup(crewmate);
+      const dropped = seedTask(tasks, {
+        id: "t-dropped",
+        title: "Survey the pager",
+        prompt: "Goal: survey the pager",
+        status: "completed",
+      });
+      for (const text of ["Oldest survey.", "Older survey.", "Newest survey.", "Final answer."])
+        tasks.turns.recordReport(dropped.id, { text });
+      tasks.close(dropped.id, { status: "dropped", reason: "cancelled", actor: "host" });
+      const again = seedTask(tasks, {
+        id: "t-again",
+        title: "Survey the pager again",
+        prompt: "Goal: survey the pager",
+        status: "queued",
+        shape: {
+          kind: "research",
+          deliverable: "answer",
+          ...(reader ? { unsafe_data_reader: true } : {}),
+        },
+      });
+      tasks.graph.link(dropped.id, again.id, "replaced-by", "firstmate");
+      await supervisor.starts.startQueuedNow(again.id);
+      await tick();
+      const brief = crewmate.promptCalls[0] ?? "";
+      const events = tasks
+        .timeline(dropped.id)
+        .filter((event) => event.kind === "report")
+        .map((event) => event.id);
+      expect(events).toHaveLength(4);
+      expect(brief).toContain("Its report - the final answer it recorded:\nFinal answer.");
+      expect(brief).toContain(`Report event ${events[2]}:\nNewest survey.`);
+      const older = `by report event: ${events[0]}, ${events[1]}. Read them with`;
+      if (reader) {
+        expect(brief).toContain(`Report event ${events[0]}:\nOldest survey.`);
+        expect(brief).toContain(`Report event ${events[1]}:\nOlder survey.`);
+        expect(brief).not.toContain(older);
+      } else {
+        expect(brief).toContain(older);
+        expect(brief).not.toContain("Oldest survey.");
+        expect(brief).not.toContain("Older survey.");
+      }
+    },
+  );
+
   it("reads a pre-shape row as the quick work it was, and a shapeless follow-up at the repository's rigor", async () => {
     const legacyCrewmate = fakeCrewmate();
     const followupCrewmate = fakeCrewmate();

@@ -1044,6 +1044,7 @@ export type BasisBriefFacts = {
   result?: Record<string, unknown>;
   /** Full reports in timeline order, including superseded reports, not inferred approvals. */
   reports?: { event_id: number; text: string }[];
+  crewmateCannotReadRecord?: boolean;
   /**
    * The body of the card it answered with - its crewmate's card the captain
    * chose on, never a merge decision or a Firstmate or host card filed under
@@ -1197,8 +1198,9 @@ export function basisSectionParts(
   // assignment carries: the brief names where the rest are, so a conversation
   // that starts over never reads them all again (INF-11899's plan, part b). A
   // repair assessment or a plan critique (`isHostAssessment`) has no review
-  // assignment to carry the builder's report, so it keeps them; the advice
-  // on a review's findings carries the newest in its own brief, as a review does.
+  // assignment to carry the builder's report, so its basis reads as any
+  // other's; the advice on a review's findings carries the newest in its own
+  // brief, as a review does.
   const reviewBasis = source === "basis" && reviewer;
   const latest = facts.reports?.at(-1);
   if (reviewBasis && facts.reports?.length) {
@@ -1219,13 +1221,17 @@ export function basisSectionParts(
   if (facts.result) lines.push("", RESULT_WORDS, resultText(facts.result));
   const earlier = latest?.text === facts.outcome ? facts.reports?.slice(0, -1) : facts.reports;
   if (earlier?.length && !reviewBasis) {
+    const pointedTo = facts.crewmateCannotReadRecord ? [] : earlier.slice(0, -1);
     lines.push(
       "",
       "Its earlier reports in chronological order (history, not additional approval):",
-      ...earlier.flatMap((entry) => [
-        `Report event ${entry.event_id}:`,
-        report(entry.event_id, entry.text),
-      ]),
+      ...(pointedTo.length ? [olderReportsLine(facts.key, pointedTo)] : []),
+      ...earlier
+        .slice(pointedTo.length)
+        .flatMap((entry) => [
+          `Report event ${entry.event_id}:`,
+          report(entry.event_id, entry.text),
+        ]),
     );
   }
   lines.push(...cardBodyLines(facts));
@@ -1271,6 +1277,11 @@ export function basisSectionParts(
     lines.map((line) => [line]),
     "\n",
   );
+}
+
+function olderReportsLine(key: string, older: readonly { event_id: number }[]): string {
+  // i18n-exempt: served to a crewmate in its brief, stays English
+  return `Older ones are on its record, not copied here, by report event: ${older.map((entry) => entry.event_id).join(", ")}. Read them with the ${appTool("tasks")} query, key ${key}, field reports, when your work turns on them.`;
 }
 
 /** Where a source's card is, or its body, with the pictures and recordings it shows. */

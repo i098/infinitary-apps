@@ -564,6 +564,12 @@ At dispatch the named verified basis carries its latest report once, as the answ
 No card or thread tail is cut from the implementation handoff.
 An existing `discovered-from` edge also delivers its origin's recorded findings, explicitly labelled provenance, not accepted scope or a basis routing discount.
 That context includes reports, cards and their media, never the origin's working branch or saved code; a finding moved to another project starts from that project's own code.
+Of a source's reports,
+a basis,
+origin or replacement section carries the final answer and the newest report before it whole,
+and one line names the older ones by event with the `tasks` read that returns them (`basisSectionParts`,
+`src/core/orchestrator/intentBrief.ts`).
+An unsafe data reader may not read the record (`docs/agents-reach.md`, "An unsafe data reader"), so the replacement it starts carries every report whole.
 A verified basis or replacement in the same repository still carries recoverable code; an explicit `branch_from` still selects the starting commit.
 That code, while the source's working copy is present, is the commit it has checked out (`otherCheckedOutBranch`): when its crewmate committed on another branch than the task's own, the brief names that branch, or brings it home from another computer to the source's own ref for it, never the task's branch it left behind; a detached checkout, or a computer that cannot say, hands on the task's own branch, as a story does.
 A basis or replacement in another repository starts the task from its own repository's code, on a work computer and at home alike: it carries the reports, card and thread, never the source's branch, saved code or a starting point, and it never brings a live branch home from another computer.
@@ -714,7 +720,7 @@ It copies title, goal, intent (including the captain's words and constraints), p
 A title it copies from an unsafe data reader's follow-up is still the reader's words, so an agent reads it marked as the dropped task's, in the fresh task's title and in its "replaces" line (`TaskGraph.titleOrigins`, `docs/agents-reach.md`, "An unsafe data reader").
 The supervisor carries the basis, captain-named model and task-level delivery, autonomy and care declarations, but no session, chosen model/account, delivery outcome or escalation stamp.
 It dispatches through the ordinary Start path with fresh routing, not a tier increase, after pending retirement has finished.
-The replacement's brief reads its predecessors beside discovered-from origins, carrying their keys, full reports and saved work even when they never reported.
+The replacement's brief reads its predecessors beside discovered-from origins, carrying their keys, reports and saved work even when they never reported.
 The crewmate starts a fresh conversation, but a replacement for a change with saved work starts at the saved commit in the same repository, including edits the previous crewmate never committed.
 The old task’s Start again note distinguishes it from a task linked only because another carries its work.
 The home starts the new branch at that commit (`WorkspaceService.baseAt`); a computer that runs work takes the same guarded first step as `branch_from` above, with the saved commit carried to its private ref.

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "follow-up-briefs-point-to-older-reports",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Follow-up tasks use less of your subscriptions",
+      "body": "A crewmate that builds on an earlier task now starts with that task's final answer and the newest report before it, and looks up older reports only when it needs them. Before, every report the earlier task had sent was copied into each new start.",
+      "noPicture": "This changes what a crewmate reads when it starts, not how any view looks.",
+      "noDocsSite": "The docs site says that a follow-up builds on the earlier task, not which of its reports the crewmate reads first, so no page changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -547,6 +547,7 @@ export class CrewBrief {
         delete facts.keptRef;
         delete facts.startingRef;
       }
+      facts.crewmateCannotReadRecord = record?.shape?.unsafe_data_reader === true;
       sections.push(basisSectionParts(facts, "replacement"));
     }
     const left = await this.leftQuestions(taskId, record);
