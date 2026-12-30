@@ -7,7 +7,7 @@ import { bootedAt } from "@core/helper/lock";
 import { forgetRunAgentFiles, restartOwnJob } from "@core/helper/runAgent";
 import { type RunPipes, watchRunForce } from "@core/helper/runForce";
 import { userUnitsDir } from "@core/helper/serviceLifecycle";
-import { limitStop } from "@core/helper/stopLimit";
+import { fileWorkEnded, limitStop } from "@core/helper/stopLimit";
 import { RunStops, stopRequested, UNASKED_STOP_EXIT } from "@core/helper/unaskedStop";
 import { type RunInstance, watchRunStop } from "@core/helper/windowsTask";
 import { configureSettingsPath } from "@core/hostEnv";
@@ -422,19 +422,27 @@ export class RunLife {
         });
       });
     // The last line once the core stopped, then the process ends with its code.
-    let ended = false;
+    let ending = false;
+    let exiting = false;
     app.on("will-quit", (event) => {
-      if (ended) return;
+      if (exiting) return;
       event.preventDefault();
-      if (!finishedInTime()) return;
-      ended = true;
-      stopForceWatch();
-      this.guard?.stop();
-      this.settleSignal();
-      leaveRun(this.end);
-      process.stdout.write(`${RUN_WORDS.stopped}\n`, () =>
-        askNextStart(() => app.exit(this.exitCode)),
-      );
+      if (ending) return;
+      ending = true;
+      const startsAgain = this.exitCode === RUN_UPDATED_EXIT;
+      void (startsAgain ? fileWorkEnded() : Promise.resolve()).then(() => {
+        stopForceWatch();
+        this.guard?.stop();
+        this.settleSignal();
+        leaveRun(this.end);
+        process.stdout.write(`${RUN_WORDS.stopped}\n`, () =>
+          askNextStart(() => {
+            if (!finishedInTime()) return;
+            exiting = true;
+            app.exit(this.exitCode);
+          }),
+        );
+      });
     });
     return true;
   }

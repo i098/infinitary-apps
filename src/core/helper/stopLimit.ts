@@ -1,9 +1,11 @@
+import { setTimeout as pause } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
 import { koffiEntry } from "../koffiEntry";
 import { hostPlatform } from "../platform";
 
 export const STOP_LIMIT_MS = 60_000;
 const RECORD_MS = 5_000;
+const FILE_WORK_EVERY_MS = 50;
 
 const going = new Set<string>();
 let changed = () => {};
@@ -17,6 +19,15 @@ export async function stopStep<T>(name: string, work: () => T | Promise<T>): Pro
     going.delete(name);
     changed();
   }
+}
+
+const fileWorkGoesOn = () =>
+  process.getActiveResourcesInfo().some((name) => /^(FSReq|CloseReq)/.test(name));
+
+export function fileWorkEnded(): Promise<void> {
+  return stopStep("fileWork", async () => {
+    while (fileWorkGoesOn()) await pause(FILE_WORK_EVERY_MS);
+  });
 }
 
 const GOING = 0;

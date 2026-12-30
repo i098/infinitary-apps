@@ -324,6 +324,11 @@ Once the limit is over, the run writes one line to its error output, keeps that 
 
 The names are the ones the code gives the parts `stopStep` runs:
 `homing` and `switching` (a start or a switch between first mates still going on), `connection`, `ssh`, `core` and each part the core waits for, such as `lineWritten`, the journal of heavy runs.
+`fileWork` comes last (`fileWorkEnded`):
+the crew,
+the panels and the usage report each give up on a part that takes too long,
+and a file read or write they left behind would hold Electron's exit with no limit,
+so the app's own exit waits until none goes on.
 The limit runs on a thread of its own and ends the process with the system's `_exit`,
 so neither a main thread that never yields nor a file write that never returns holds it up (a write the system itself cannot interrupt, as on a failed disk, holds every end of a process);
 a main thread that does not record the last stop within 5 seconds is not waited for.
@@ -901,7 +906,7 @@ and which program each recovery button ends and which survives;
 beside a bystander,
 and a program under its number that knows another start keeping going;
 `src/core/helper/stopLimit.test.ts` holds a real process ending at the limit on its stop,
-by a write that never returns and by a main thread that never yields,
+by a write that never returns, by one the stop gave up on and by a main thread that never yields,
 and one whose stop finished in time ending as it would.
 `src/core/helper/windowsTask.test.ts` holds the Windows task's file and its command line, what is asked of `schtasks`, and the stop asked through `run-stop.json` and `run-stop-for.json`.
 `tests/e2e/latency.check.spec.ts` prints, on a perf run on a Mac, memory across both programs and the time a request, an answer, a key and a fast-typing burst take to reach the screen, against the window running its first mate itself (`docs/testing.md`, "The latency check").

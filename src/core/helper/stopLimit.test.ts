@@ -21,7 +21,7 @@ async function stopInItsOwnProcess(
     `
     const { pathToFileURL } = await import("node:url");
     const { appendFile } = await import("node:fs/promises");
-    const { limitStop, stopStep } = await import(pathToFileURL(process.env.SOURCE).href);
+    const { fileWorkEnded, limitStop, stopStep } = await import(pathToFileURL(process.env.SOURCE).href);
     const finished = limitStop({
       exitCode: 75,
       limitMs: ${limitMs},
@@ -61,23 +61,43 @@ async function stopInItsOwnProcess(
   return { code, said, log };
 }
 
+function pipeNothingReads(): string {
+  const pipe = join(scratchDir("stop-limit-pipe-"), "journal");
+  expect(spawnSync("mkfifo", [pipe]).status).toBe(0);
+  return pipe;
+}
+
 const line = (seconds: number, steps: string) =>
   `The stop took longer than ${seconds} s, so the run ends now with code 75. Still going: ${steps}.`;
 
 describe("the limit on a run's whole stop", () => {
   it.skipIf(!POSIX)("ends a stop held by a write that never returns", async () => {
-    const pipe = join(scratchDir("stop-limit-pipe-"), "journal");
-    expect(spawnSync("mkfifo", [pipe]).status).toBe(0);
     const ended = await stopInItsOwnProcess(
       500,
       `await stopStep("connections", () => {});
        await stopStep("core", () => stopStep("lineWritten", () => appendFile(process.env.PIPE, "line")));`,
-      pipe,
+      pipeNothingReads(),
     );
     expect(ended).toEqual({
       code: LIMIT_EXIT,
       said: `recorded: ${line(0.5, "core, lineWritten")}\n`,
       log: `[infinitary] ${line(0.5, "core, lineWritten")}\n`,
+    });
+  });
+
+  it.skipIf(!POSIX)("ends a stop that gave up on a write that never returns", async () => {
+    const ended = await stopInItsOwnProcess(
+      500,
+      `appendFile(process.env.PIPE, "line");
+       await stopStep("crew", () => {});
+       await fileWorkEnded();
+       if (finished()) process.exit(0);`,
+      pipeNothingReads(),
+    );
+    expect(ended).toEqual({
+      code: LIMIT_EXIT,
+      said: `recorded: ${line(0.5, "fileWork")}\n`,
+      log: `[infinitary] ${line(0.5, "fileWork")}\n`,
     });
   });
 
@@ -92,7 +112,9 @@ describe("the limit on a run's whole stop", () => {
 
   it("leaves the end to a stop that finished in time, and takes it from one that did not", async () => {
     const wait = (ms: number) =>
-      `await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, ${ms})));
+      `appendFile(process.env.SOURCE + ".missing/file", "line").catch(() => {});
+       await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, ${ms})));
+       await fileWorkEnded();
        if (finished()) process.exit(0);
        setInterval(() => {}, 1000);`;
     const [inTime, late] = await Promise.all([
