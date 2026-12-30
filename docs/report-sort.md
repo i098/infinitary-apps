@@ -367,6 +367,7 @@ Past that, or once a newer report counts, it sorts with the version unread, so a
 The version an earlier report left goes as a new read starts, so neither the wake nor the crew status asks for its review.
 While a version is unread, the wake says that the app has not read the report's own version yet (`versionUnread`).
 Once a read past the 60 seconds ends, the last sort that waited for it runs once more, without another report, when the task then owes a review.
+It does not when its wake already asked for the review of that same version, to read its proof, so the first mate never hears that ask twice.
 A task closed by then, or a read that a newer report replaced, is not sorted again.
 An open review does not wait for this read: the host reads the branch itself when it returns the report (`Reviews.returnToReview`).
 A sort that waits has read its other facts at the turn's end, before queued guidance goes out, and takes only the version and the reviews of it from after the wait (`atVersion`).

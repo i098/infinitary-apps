@@ -243,7 +243,9 @@ export class ReportSorting {
     if (ended !== "timed-out") return;
     void read.ended.then(() => {
       if (read.newestSort !== parts) return;
-      if (this.takesVersionWhileOpen(task, parts) && parts.owesReview) sort();
+      const askedAt = parts.wake.facts.proofUnread?.head;
+      if (!this.takesVersionWhileOpen(task, parts)) return;
+      if (parts.reviewOwedAt && parts.reviewOwedAt !== askedAt) sort();
     });
   }
 
@@ -520,7 +522,7 @@ export class ReportSorting {
         },
         witnesses: seen,
         review,
-        owesReview: carefulUnreviewed !== undefined && !held,
+        reviewOwedAt: held ? undefined : carefulUnreviewed?.head,
       };
     };
     return { record, stall, recoveryWays, waiting, atVersion, ...atVersion() };

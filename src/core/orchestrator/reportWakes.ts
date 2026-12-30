@@ -177,7 +177,7 @@ export type ReportFacts =
       result?: Record<string, unknown>;
       /** The CI reading the app last recorded on its task, when there is one. */
       ci?: CiReadingFact;
-      /** The read of the version it is about still ran, so any version named is an earlier one. */
+      /** The read of the version it is about still ran, so any version named may be an earlier one. */
       versionUnread?: true;
       /** Its open review, when that review's last verdict was findings or blocked. */
       review?: WakeOpenReview;

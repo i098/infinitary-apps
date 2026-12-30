@@ -10,13 +10,13 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
-import { internalUploadAsked } from "../../../tests/helpers/liveValidation";
+import { internalUploadAsked, noSurfaceProof } from "../../../tests/helpers/liveValidation";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { seedProject } from "../workspace/seedProject";
-import { earlierPassText, VERSION_UNREAD_WORDS } from "./reportWakes";
+import { earlierPassText, proofUnreadText, VERSION_UNREAD_WORDS } from "./reportWakes";
 
 fakeCrewTimersEachTest();
 
@@ -69,10 +69,10 @@ async function carefulBuilder(extras: SetupExtras = {}, crewmate = fakeCrewmate(
       reads.push(read);
       return read.promise;
     });
-  const endRead = async (index: number, outcome: Outcome) => {
+  const endRead = async (index: number, outcome: Outcome, head = HEADS[index]) => {
     const read = reads[index];
     if (!read) throw new Error(`No report started read ${index}`);
-    vi.mocked(h.workspace.branchHead).mockResolvedValue(HEADS[index] ?? "");
+    vi.mocked(h.workspace.branchHead).mockResolvedValue(head ?? "");
     if (outcome === "git failed") read.reject(new Error("git status was killed"));
     else read.resolve({ dirty: false, unlandedCommits: outcome === "own commits" ? 1 : 0 });
     await vi.advanceTimersByTimeAsync(0);
@@ -363,6 +363,29 @@ describe("the version a Careful report reads", () => {
     await b.endRead(1, "own commits");
     await vi.waitFor(() => expect(b.sorts().at(-1)).toMatchObject({ rule: "careful-unreviewed" }));
     expect(b.wakes().at(-1)).toContain(HEADS[1]?.slice(0, 7));
+  });
+
+  const second = HEADS[1] ?? "";
+  it.each([
+    ["no second time when its wake asked for that review to read its proof", second, second, 2],
+    ["when its wake asked only for an earlier version's, to read its proof", first, second, 3],
+    ["when only an earlier report's wake asked for it", undefined, first, 3],
+  ])("asks for a late version's review %s", async (_when, proofAt, late, wakes) => {
+    const b = await carefulBuilder();
+    if (proofAt)
+      seedDelivery(b.h.tasks, b.taskId, {
+        validationHead: proofAt,
+        liveValidation: { ...noSurfaceProof(proofAt), reviews: [] },
+      });
+    await b.secondReportOutlastsTheLimit();
+    expect(b.wakes()).toHaveLength(2);
+    expect(b.wakes()[1]).toContain(VERSION_UNREAD_WORDS);
+    if (proofAt) expect(b.wakes()[1]).toContain(proofUnreadText({ run: 1, head: proofAt }));
+    await b.endRead(1, "own commits", late);
+    await vi.waitFor(() => expect(b.status()).toBe(committedAt(late)));
+    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
+    expect(b.wakes()).toHaveLength(wakes);
+    expect(b.wakes().at(-1)).toContain(late.slice(0, 7));
   });
 
   it("asks once for a late version that two ended turns waited for", async () => {
