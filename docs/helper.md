@@ -1486,8 +1486,9 @@ The home's own working copies and each computer's that runs work go by the same 
   Two tasks of the project may seed it one after the other, so `inf:working-copy:prepare` with `local` checks only that the commit it names is here.
   `SEEDED_REF` counts as merged work where this computer reads what a working copy holds that never merged, so only the task's own commits are kept and brought home.
 - **Its work, as a bundle.**
-  `inf:working-copy:bundle` writes the task's branch or its kept commit as a git bundle in `bundles/`, or answers that the home has that commit already.
-  The bundle leaves out the commits the home said it had when it was made.
+  `inf:working-copy:bundle` writes the task's branch or its kept commit as a git bundle in `bundles/`,
+  leaving out the commits the home said it had when the bundle was made,
+  or answers that the home has that commit already;
   `inf:working-copy:read` reads it to the home in pieces of `PLACED_COPY_CHUNK_BYTES`.
   With `branch`, it bundles another branch of the working copy's repository in place of the task's own: one the crewmate checked out to deliver (INF-2490).
   `inf:working-copy:status` answers, with what the working copy holds, the branch it has checked out and that commit (`checkedOut`).
@@ -1530,9 +1531,13 @@ The home's own working copies and each computer's that runs work go by the same 
   A review of such a task reads the new address's default branch through that remote ("Independent reviews", "Code to read").
   An older computer must update before continuing placed project work because it cannot verify the working copy’s effective fetch and push destinations.
 - **Reading its branch here.**
-  Before this Mac's own git reads a placed task's branch - to open its change, to check a declared repair, to merge it, to merge it locally - the branch is brought home as a bundle.
-  It holds the commits this Mac lacked when it was made.
-  It goes into `refs/heads/<branch>` of the task's repository here (`bringBranchHome`, called by `ChangeContext`, `ChangePublication` and `SettleService`).
+  Before this Mac's own git reads a placed task's branch - to open its change,
+  to check a declared repair,
+  to merge it,
+  to merge it locally - the branch is brought home as a bundle of the commits this Mac lacked when it was made,
+  into `refs/heads/<branch>` of the task's repository here (`bringBranchHome`,
+  called by `ChangeContext`,
+  `ChangePublication` and `SettleService`).
   The verified bundle arrives on a private ref first.
   The home marks the task’s own branch, refuses a name another branch occupies, and updates only the ref value it checked.
   Older transfers can reuse the task’s recorded home commit.
@@ -2500,16 +2505,22 @@ A feature that touches what a computer holds, its sign-ins, allowance, models, c
 A computer on a build without a change keeps today's behavior: the home sends it nothing the change adds and reads nothing from it, as for a task's stay ("A task's stay", above).
 
 Pieces already built once for every computer:
-
-- An account owner (`createOwnAccounts`, above, "Its own sign-ins").
-- The receive of a file in pieces, with its gap, overrun and short-write guards (`writePiece`, `src/core/files/pieces.ts`).
-  It takes a task's evidence, source and handed files, a card's recording and a working copy's seed and artifact.
-- One queue of turns per key (`KeyedTurns`, `src/core/keyedTurns.ts`).
-- The administrator policy (`createManagedPolicy`, `docs/managed-policy.md`).
-- The git hosts a sign-in answers (`forgeGitHosts`).
-- A secret request's one operation (`oneOperation`).
-- Whether a run reaches the real fseventsd (`reachesNoFseventsd`).
-- A crewmate turn's retry count (`CREWMATE_RETRIES`).
+an account owner (`createOwnAccounts`,
+above,
+"Its own sign-ins"),
+the receive of a task's evidence,
+source and handed files,
+a card's recording and a working copy's seed and artifact,
+with its gap,
+overrun and short-write guards (`writePiece`,
+`src/core/files/pieces.ts`),
+one queue of turns per key (`KeyedTurns`,
+`src/core/keyedTurns.ts`),
+the administrator policy (`createManagedPolicy`,
+`docs/managed-policy.md`),
+the git hosts a sign-in answers (`forgeGitHosts`),
+a secret request's one operation (`oneOperation`),
+whether a run reaches the real fseventsd (`reachesNoFseventsd`) and a crewmate turn's retry count (`CREWMATE_RETRIES`).
 
 A difference between "this computer" and "a computer that runs work" stands only for one of the seven listed reasons (`docs/principles.md`): owns, one record, link, older, nobody there, platform or captain.
 The same reasons decide every other setup a feature may leave out, such as a Windows PC, a phone or a computer with no screen ("A new feature works in every setup", `docs/principles.md`).
