@@ -641,7 +641,10 @@ The owner turns on that computer's SSH server, then types the address and, when 
 The look also reads whether the account may install software (`sudo -n true`) and the installed `infinitary` version.
 Where sudo says it needs the password, in classic sudo's "a password is required" or sudo-rs's "interactive authentication is required" (`SUDO_ASKS_PASSWORD_CASE`, `src/core/devices/ubuntuPackage.ts`), the account may install once it gives its password; any other answer means it may not, such as sudo-rs's "I'm sorry … I'm afraid I can't do that" to an account it lets run nothing.
 An account that may not is refused as `cannot-install`, unless the package already matches this computer's version, in which case no password is asked.
-Where root needs the password or the account may not install, the look also asks whether the account may run the package's own updater with no password (`sudo -n -k`, with the updater's `check` word, which installs nothing).
+Where root needs the password or the account may not install,
+the look also asks whether the account may run the package's own updater with no password (`sudo -n -k`,
+with the updater's `check` word,
+which installs nothing).
 An update of such an account goes to that updater before any question or refusal (`handOver`; below, "Updating").
 This computer gets the deb for its own version from the tap, checks it, and sends it to root there in one session that also installs it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`; `STAGE_AS_ROOT`).
 That session gives sudo the password first, when one is needed, and sends the deb only once sudo let root's step run and the computer still needs it, so no byte of it is ever read as a password; sudo asking again, known by the app's own prompt in any language, ends the session with nothing sent.
@@ -2140,7 +2143,11 @@ A computer whose administrator policy, as it said it, keeps it on stable release
 
 - **Added by its address**: over Remote Login, as above ("Adding a computer by its address", "Updating").
   Where Remote Login would refuse an Ubuntu computer's account or ask its password, the look's answer about the updater decides first.
-  An account that may run its own updater with no password now, on a computer whose hello says it updates itself (`packageUpdatesItself`, `src/core/devices/systemPackage.ts`), gets the update over the connection, before anything is saved or sent.
+  An account that may run its own updater with no password now,
+  on a computer whose hello says it updates itself (`packageUpdatesItself`,
+  `src/core/devices/systemPackage.ts`),
+  gets the update over the connection,
+  before anything is saved or sent.
   An account that may run neither is refused or asked as before, also when it lost that permission after the hello.
   What sudo says about any other command never decides it: classic sudo answers "a password is required" both for an account that may run only the updater and for one that may install anything.
   Remote Login keeps the update where root needs no password, the captain typed one or the computer is not connected.
