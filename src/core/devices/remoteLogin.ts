@@ -514,9 +514,9 @@ export class RemoteLogin {
     const address = device.remoteLogin ?? parseRemoteLoginAddress(options.address ?? "");
     if (!address) throw new Error(`${deviceLabel(device)} could not be reached at that address.`);
     let handedOver = false;
-    const handOver = () => {
+    const handOver = (asksPassword: boolean) => {
       handedOver = true;
-      options.handOver?.();
+      options.handOver?.(asksPassword);
       handedOver = false;
     };
     return this.once(deviceId, deviceLabel(device), () =>

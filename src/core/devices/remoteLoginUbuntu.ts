@@ -31,7 +31,7 @@ import { sshRefusal } from "./sshRefusal";
  * sent, before it is installed and before the work there restarts.
  */
 export type BeforeUpdateSteps = {
-  handOver?: () => void;
+  handOver?: (asksPassword: boolean) => void;
   pause?: (lost: () => never) => Promise<void>;
   stillNeeded?: () => void;
   /**
@@ -419,7 +419,7 @@ export class RemoteLoginUbuntu {
   ): Promise<DeviceView | RemoteLoginPasswordQuestion> {
     if (!verifyReturn && ubuntuInstallNeed(look, this.host.options.version ?? "") === "ready")
       return step.refuse("current");
-    if (look.mayRunUpdater && !options.password) options.handOver?.();
+    if (look.mayRunUpdater && !options.password) options.handOver?.(look.sudo === "password");
     const secret = options.password ? Buffer.from(options.password, "utf8") : null;
     // The person there is asked for a yes to this update, where its own policy
     // asks for one, and its crew's work is saved, each once: past the password

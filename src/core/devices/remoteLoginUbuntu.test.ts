@@ -664,6 +664,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       await expect(at.remote.update(grant.deviceId, { ...confirmed, handOver })).rejects.toBe(
         handedOver,
       );
+      expect(handOver).toHaveBeenCalledWith("asks" in otherwise);
       expect(refusedSince(heard)).toEqual([]);
       expect(cuts.length).toBe(ended);
       sudoAllows("");
@@ -674,6 +675,11 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       expect(handOver).toHaveBeenCalledOnce();
       expect(cuts.length).toBe(ended + 1);
       expect(worker.pause).not.toHaveBeenCalled();
+      sudoAllows(`-n -k ${ROOT_UPDATER} check`);
+      await at.remote
+        .update(grant.deviceId, { ...confirmed, handOver, password: "typed" })
+        .catch(() => {});
+      expect(handOver).toHaveBeenCalledOnce();
       expect(readdirSync(record)).not.toContain("installed.deb");
     },
   );

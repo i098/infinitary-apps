@@ -2152,7 +2152,8 @@ A computer whose administrator policy, as it said it, keeps it on stable release
   gets the update over the connection,
   before anything is saved or sent.
   This Mac gets no copy for it first.
-  An updater that fails gives the update back to Remote Login, which then refuses or asks as before.
+  Where that updater fails, Remote Login takes the update back and asks for the account's password, if sudo said it needs one.
+  For an account that sudo lets do nothing else, the update ends as failed, never as `cannot-install`: that account may update.
   A computer lost while its updater runs is not tried again, and neither is one whose person is asked for a yes there.
   An account that may run neither is refused or asked as before, also when it lost that permission after the hello.
   What sudo says about any other command never decides it: classic sudo answers "a password is required" both for an account that may run only the updater and for one that may install anything.

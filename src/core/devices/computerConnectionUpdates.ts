@@ -107,7 +107,7 @@ export class ComputerConnectionUpdates {
       fallback,
       packageWorker,
       handedOver,
-    }: { fallback: boolean; packageWorker: boolean; handedOver?: boolean },
+    }: { fallback: boolean; packageWorker: boolean; handedOver?: { asksPassword: boolean } },
   ): Promise<DeviceView | "package-address"> {
     const { work } = this.options;
     const label = deviceLabel(device);
@@ -303,7 +303,7 @@ export class ComputerConnectionUpdates {
           if (caught instanceof DeviceOutOfReachError) return refuse("out-of-reach");
           const yes = localYesRefusalOf(caught)?.refusal;
           if (yes) return refused("failed", remoteLoginSaid.localYes(label, yes.state));
-          return handedOver ? "package-address" : refuse("failed");
+          return handedOver?.asksPassword ? "package-address" : refuse("failed");
         }
         counted();
       }

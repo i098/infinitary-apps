@@ -303,7 +303,7 @@ describe("a Linux computer added by its address", () => {
       prepare,
       updateByAddress: async (_, asked) => {
         tries.push(asked?.handOver ? "handed over" : "remote login");
-        asked?.handOver?.();
+        asked?.handOver?.(otherwise === asks);
         return otherwise();
       },
     });
@@ -359,6 +359,22 @@ describe("a Linux computer added by its address", () => {
     expect(root.ran).toEqual([["stable", HOME_APP]]);
     expect(tries).toEqual(["handed over", "remote login"]);
     expect(at.said.filter((event) => event.tone === "warn")).toEqual([]);
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+  });
+
+  it("says the update failed, never that its account cannot install, when its updater fails and sudo lets the account do nothing else", async () => {
+    const root = rootUpdater(true, "The release source could not be read.");
+    const { at, tries } = await addedByAddress(root, { otherwise: refuses });
+    await expect(at.computers.update(at.deviceId)).rejects.toMatchObject({ refusal: "failed" });
+    expect(root.ran).toEqual([["stable", HOME_APP]]);
+    expect(tries).toEqual(["handed over"]);
+    expect(at.feed()).toEqual(
+      remoteLoginWords.refused("failed", {
+        address: "Mac mini",
+        name: "Mac mini",
+        doing: "update",
+      }),
+    );
     expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
   });
 

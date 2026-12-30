@@ -441,8 +441,9 @@ export class Computers {
    * connection, whichever way it was added, unless the order names an
    * address. Otherwise it goes over Remote Login for one added by its
    * address or one explicitly supplied, unless its own updater is all its
-   * account may run with no password (`packageUpdatesItself`) and does not
-   * fail, else over the connection: first for
+   * account may run with no password (`packageUpdatesItself`); one whose
+   * updater failed goes back to Remote Login only where that can ask for a
+   * password. Else it goes over the connection: first for
    * a computer whose work may keep a copy, with an opt-in package fallback
    * if no copy changed, and straight to that fallback, with nothing saved,
    * for one whose work said it keeps none. Answers it on the list
@@ -524,7 +525,9 @@ export class Computers {
         needed();
       };
       const stillSaving = () => askSaveAgain(this.options.work, deviceId);
-      const handOver = () => {
+      let asksPassword = false;
+      const handOver = (asks: boolean) => {
+        asksPassword = asks;
         const version = this.options.work.version(deviceId);
         if (
           !oneTime &&
@@ -545,7 +548,7 @@ export class Computers {
             const answer = await this.updates.updateOverConnection(device, {
               fallback: true,
               packageWorker: true,
-              handedOver: true,
+              handedOver: { asksPassword },
             });
             if (answer !== "package-address") return answer;
             this.updating.add(deviceId);
