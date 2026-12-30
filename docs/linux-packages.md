@@ -325,7 +325,8 @@ The Ubuntu machine job and the Nix job install on the runner itself and still re
 
 The Ubuntu and Fedora packages ship their own updater, `/opt/infinitary/resources/updater/infinitary-update`, and the command that allows it, `infinitary-allow-updates`, beside it, both root's and writable by nobody else (`packaging/linux/updater/`, staged by `packaging/linux/prepare-policy.mjs`).
 Each package depends on `python3`, which runs the updater, since the app's own fuses turn off running it as Node.
-A person gives one yes, and from then on the package's updates install with no password: from the app's Install, from a window controlling it from another computer, and, for a work computer, joined or added by its address, from its home's update by itself (`docs/devices.md`, "Updating").
+A person gives one yes, and from then on the package's updates install with no password.
+That covers the app's Install, a window controlling it from another computer, and its home's update by itself for a work computer, joined or added by its address (`docs/devices.md`, "Updating").
 Each installs only a version a person chose: the one clicked to install, or for a work computer its home's, which the home itself installs only on a click; nothing installs on its own from the release source, `apt` or `dnf`.
 
 - **The yes.**

@@ -2138,9 +2138,11 @@ One that takes no work is still connected, so it reads "seen just now" and "no n
 A computer whose administrator policy, as it said it, keeps it on stable releases is sent no alpha: the update is refused before anything is sent, naming its organization, and the computer refuses one itself when a home that did not check sends it (`docs/managed-policy.md`, "The update channel").
 
 - **Added by its address**: over Remote Login, as above ("Adding a computer by its address", "Updating").
-  Where Remote Login would refuse the account of an Ubuntu computer or ask its password, and that computer's hello says its own updater runs with no password (`packageUpdatesItself`, `src/core/devices/systemPackage.ts`), its update goes over the connection instead, before anything is said, saved or sent.
-  Classic sudo answers `sudo -n true` for an account that may run only the updater with "a password is required", the same words as for one that may install anything, so the hello decides and never sudo's words.
-  Remote Login keeps an update where root needs no password, where the captain typed one, where the computer is not connected, and where it runs a newer version than this computer, which its updater never replaces.
+  Where Remote Login would refuse an Ubuntu computer's account or ask its password, the computer's hello decides first.
+  A hello that says its own updater runs with no password (`packageUpdatesItself`, `src/core/devices/systemPackage.ts`) sends the update over the connection, before anything is said, saved or sent.
+  Sudo's words never decide it: classic sudo answers "a password is required" both for an account that may run only the updater and for one that may install anything.
+  Remote Login keeps the update where root needs no password, the captain typed one or the computer is not connected.
+  It also keeps one for a computer on a newer version than this one, which its updater never replaces.
 - **Joined Linux worker**: the hello determines the update route.
   - *Can keep a first copy* (`canKeepCopy`, `package-kept-copy`): the home sends its AppImage by itself.
     The Ubuntu package fallback needs a click in Devices.
