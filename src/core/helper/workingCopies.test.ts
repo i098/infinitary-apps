@@ -691,6 +691,38 @@ describe("the working copies a computer that runs work keeps", () => {
     expect(await copies.bundle("t-branch", "branch", [tip])).toEqual({ sha: tip });
   });
 
+  it("offers the same bundle again while the commit is the same, and a new one otherwise", async () => {
+    const { origin, main } = await project();
+    const { dataDir, copies } = computer();
+    const { dir } = await copies.prepare("t-again", { origin });
+    writeFileSync(join(dir, "footer.html"), "<footer></footer>\n".repeat(200));
+    const first = await commitAll(dir, "feat: add the footer");
+    const offer = (have: string[]) => copies.bundle("t-again", "branch", have);
+
+    const made = await offer([main]);
+    if (!made.bundle) throw new Error("expected a bundle");
+    for (const repo of readdirSync(join(dataDir, "repos")))
+      await git(join(dataDir, "repos", repo), ["config", "pack.compression", "0"]);
+    const restarted = new WorkingCopies(dataDir, { pool: false });
+    expect(await restarted.bundle("t-again", "branch", [main])).toEqual(made);
+
+    writeFileSync(join(dataDir, "bundles", "t-again-branch.bundle"), "damaged");
+    const remade = await offer([main]);
+    expect(remade.sha).toBe(first);
+    expect(remade.bundle?.sha256).not.toBe(made.bundle.sha256);
+
+    const whole = await offer([]);
+    expect(whole.bundle?.sha256).not.toBe(remade.bundle?.sha256);
+
+    writeFileSync(join(dir, "header.html"), "<header></header>\n");
+    const second = await commitAll(dir, "feat: add the header");
+    await copies.bundle("t-again", "kept", [main]);
+    const newer = await offer([main]);
+    expect(newer.sha).toBe(second);
+    expect(newer.bundle?.sha256).not.toBe(whole.bundle?.sha256);
+    expect(await offer([first])).toEqual(newer);
+  });
+
   it("keeps unmerged work, and deletes the working copy only once the home holds it", async () => {
     const { origin, home, main } = await project();
     const { dataDir, copies } = computer();

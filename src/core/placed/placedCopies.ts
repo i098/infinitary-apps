@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { readdir, rm, stat } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { speaksInfinitaryNames } from "@shared/contractFeatures";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { HERE, PLACE_SAID } from "@shared/deviceNames";
@@ -21,12 +21,13 @@ import {
   type WorkOrderResponse,
   workOrders,
 } from "@shared/work";
-import type {
-  BundledRef,
-  CheckedOut,
-  OwnEarlierAt,
-  ReadableRef,
-  Unpushed,
+import {
+  type BundledRef,
+  bundledRefSchema,
+  type CheckedOut,
+  type OwnEarlierAt,
+  type ReadableRef,
+  type Unpushed,
 } from "@shared/workCopies";
 import { commitSchema } from "@shared/workIdentity";
 import {
@@ -1093,6 +1094,7 @@ export class PlacedCopies {
     branch: string | null | undefined,
   ): Promise<void> {
     this.retiredThere.add(taskId);
+    for (const ref of bundledRefSchema.options) await this.dropParts(taskId, ref);
     // A task that waits to branch from this one starts now, not at the next tick.
     this.options.workHome?.(taskId);
     // This Mac's copy of the branch goes with it, as a local task's does.
@@ -1378,8 +1380,9 @@ export class PlacedCopies {
 
   /**
    * Fetches one of the task's refs there into `to` here, as a bundle of
-   * only what this Mac lacks; answers the commit it points at. Writing
-   * `to` and then `landed` are one landing (`landing`).
+   * only what this Mac lacks; answers the commit it points at. A bundle a
+   * link cut goes on from the piece it reached while the same one is offered
+   * (`download`). Writing `to` and then `landed` are one landing (`landing`).
    */
   private async take(
     deviceId: string,
@@ -1444,11 +1447,12 @@ export class PlacedCopies {
       await this.landing(taskId, finish);
       return sha;
     }
-    const dir = crewmatePlacedDir(this.options.paths, taskId);
-    const file = join(dir, `${ref}.bundle`);
+    const dir = this.arrivingDir(taskId);
+    const file = join(dir, `${ref}-${bundle.sha256}.bundle`);
     const receive = own ? `refs/infinitary/received/${randomUUID()}` : to;
+    await this.dropParts(taskId, ref, basename(file));
+    await this.download(deviceId, taskId, ref, bundle.size, dir, file);
     try {
-      await this.download(deviceId, taskId, ref, bundle.size, dir, file);
       const from =
         branch === undefined
           ? await bundledName(repoDir, file, taskId, ref, to)
@@ -1464,6 +1468,16 @@ export class PlacedCopies {
     return sha;
   }
 
+  private arrivingDir(taskId: string): string {
+    return join(this.options.paths.crewmatesDir, taskId, "move");
+  }
+
+  private async dropParts(taskId: string, ref: BundledRef, except?: string): Promise<void> {
+    const dir = this.arrivingDir(taskId);
+    for (const name of await readdir(dir).catch(() => []))
+      if (name.startsWith(`${ref}-`) && name !== except) await rm(join(dir, name), { force: true });
+  }
+
   private async download(
     deviceId: string,
     taskId: string,
@@ -1472,16 +1486,23 @@ export class PlacedCopies {
     dir: string,
     file: string,
   ): Promise<void> {
-    mkdirSync(dir, { recursive: true });
-    rmSync(file, { force: true });
-    let held = 0;
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    let held = await stat(file).then(
+      ({ size }) => size,
+      () => 0,
+    );
     while (held < size) {
       const piece = await this.ask(deviceId, "inf:working-copy:read", [
         { task: taskId, ref, offset: held },
       ]);
-      if (piece.size !== size || piece.offset !== held || piece.data.length === 0)
-        throw new Error("The bundle changed there while it was being read.");
-      ({ held } = await writePiece(file, piece, "bundle"));
+      try {
+        if (piece.size !== size || piece.offset !== held || piece.data.length === 0)
+          throw new Error("The bundle changed there while it was being read.");
+        ({ held } = await writePiece(file, piece, "bundle"));
+      } catch (caught) {
+        await rm(file, { force: true });
+        throw caught;
+      }
     }
   }
 

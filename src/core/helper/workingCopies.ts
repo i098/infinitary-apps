@@ -985,7 +985,8 @@ export class WorkingCopies {
   /**
    * One of the task's refs as a bundle for the home, leaving out what it
    * has (`inf:working-copy:bundle`): the bundle stays in `bundles/` for the
-   * home to read until the next one of that ref, or until the task retires.
+   * home to read, and is the answer again while the ref's commit is the
+   * same, until the next one of that ref, or until the task retires.
    */
   bundle(
     task: string,
@@ -1006,7 +1007,8 @@ export class WorkingCopies {
         ref === "branch"
           ? `refs/heads/${own}`
           : ((await keptRefHere(workspace.repoDir, task)) ?? keptRefFor(task));
-      return bundleRef(workspace.repoDir, name, have, this.bundleFile(task, ref));
+      const file = this.bundleFile(task, ref);
+      return bundleRef(workspace.repoDir, name, have, file, noteOf(file));
     });
   }
 
@@ -1115,8 +1117,7 @@ export class WorkingCopies {
             await git(workspace.repoDir, ["update-ref", "-d", name]).catch(() => {});
       }
       await this.forgetBranch(task);
-      for (const ref of ["branch", "kept", "move"] as const)
-        await rm(this.bundleFile(task, ref), { force: true });
+      await this.forgetBundles(task);
     });
   }
 
@@ -1134,8 +1135,7 @@ export class WorkingCopies {
           await git(workspace.repoDir, ["update-ref", "-d", name]).catch(() => {});
       }
       await this.forgetBranch(task);
-      for (const ref of ["branch", "kept", "move"] as const)
-        await rm(this.bundleFile(task, ref), { force: true });
+      await this.forgetBundles(task);
     });
   }
 
@@ -1451,9 +1451,21 @@ export class WorkingCopies {
     return join(this.bundlesDir, `${checked(task)}-${ref}.${ref === "move" ? "pack" : "bundle"}`);
   }
 
+  private async forgetBundles(task: string): Promise<void> {
+    for (const ref of ["branch", "kept", "move"] as const) {
+      const file = this.bundleFile(task, ref);
+      await rm(file, { force: true });
+      await rm(noteOf(file), { force: true });
+    }
+  }
+
   private serial<T>(key: string, run: () => Promise<T>): Promise<T> {
     return this.chains.run(key, run);
   }
+}
+
+function noteOf(bundleFile: string): string {
+  return `${bundleFile}.json`;
 }
 
 /** A task id names a folder: anything but a minted one is refused before a path is built. */

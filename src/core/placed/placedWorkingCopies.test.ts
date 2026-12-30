@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import type { ChangePresentationDraft } from "@shared/changePresentation";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
+import { PLACED_COPY_CHUNK_BYTES } from "@shared/work";
 import { describe, expect, it, vi } from "vitest";
 import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
 import {
@@ -31,6 +32,7 @@ import {
 } from "../../../tests/helpers/placedWorld";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { pathsOf } from "../folderMove/due";
 import { rewriteDatabases } from "../folderMove/rewrite";
@@ -527,6 +529,72 @@ describe("a task that runs on a computer that runs work", () => {
       project.main,
     ]);
     expect((await git(work, ["rev-list", `${main}..${to}`])).split("\n")).toEqual([tip]);
+  });
+
+  it("goes on from the piece a cut link reached for the same bundle, and starts at zero for a new one", async () => {
+    const project = await gitProject();
+    const at = await world(() => project.forge(Buffer.alloc(0)));
+    const home = at.home();
+    const { repo } = await adoptHere(home.repos, project.home);
+    model([{ text: "Started on the film." }]);
+    await at.start("t-film", "Add the film.", repo.id);
+    const work = at.folders("t-film").work;
+    const started = await git(work, ["rev-parse", "HEAD"]);
+    await expect.poll(() => home.tasks.get("t-film")?.shape?.home_copy?.sha).toBe(started);
+
+    const branchHere = `refs/heads/${home.tasks.get("t-film")?.branch}`;
+    const second = PLACED_COPY_CHUNK_BYTES;
+    const third = 2 * PLACED_COPY_CHUNK_BYTES;
+    const film = async (message: string) => {
+      writeFileSync(join(work, "film.bin"), randomBytes(2.5 * PLACED_COPY_CHUNK_BYTES));
+      return commit(work, message);
+    };
+    const partsHere = () => readdirSync(join(home.paths.crewmatesDir, "t-film", "move"));
+    const ask = home.devices.ask.bind(home.devices);
+    const asked: number[] = [];
+    let cutAt: number | undefined;
+    let shrink = false;
+    vi.spyOn(home.devices, "ask").mockImplementation(async (deviceId, channel, args, options) => {
+      if (channel !== "inf:working-copy:read") return ask(deviceId, channel, args, options);
+      const [{ offset }] = args as [{ offset: number }];
+      asked.push(offset);
+      if (offset === cutAt) {
+        cutAt = undefined;
+        throw new DeviceOutOfReachError("The connection to that computer went mid-request.");
+      }
+      const piece = await ask(deviceId, channel, args, options);
+      return shrink ? { ...(piece as object), size: 1 } : piece;
+    });
+    const bring = () => home.placed.bringBranchHome("t-film", true);
+
+    const tip = await film("feat: the film");
+    cutAt = third;
+    await expect(bring()).rejects.toThrow("went mid-request");
+    expect(asked.splice(0)).toEqual([0, second, third]);
+    expect(partsHere()).toHaveLength(1);
+    await bring();
+    expect(asked.splice(0)).toEqual([third]);
+    expect(await git(project.home, ["rev-parse", branchHere])).toBe(tip);
+    expect(partsHere()).toEqual([]);
+
+    await film("feat: a new cut of the film");
+    cutAt = third;
+    await expect(bring()).rejects.toThrow("went mid-request");
+    asked.length = 0;
+    writeFileSync(join(work, "late.txt"), "added after the cut\n");
+    const late = await commit(work, "feat: late work");
+    await bring();
+    expect(asked.splice(0)).toEqual([0, second, third]);
+    expect(await git(project.home, ["rev-parse", branchHere])).toBe(late);
+    expect(partsHere()).toEqual([]);
+
+    const last = await film("feat: the last cut of the film");
+    shrink = true;
+    await expect(bring()).rejects.toThrow("changed there");
+    expect(partsHere()).toEqual([]);
+    shrink = false;
+    await bring();
+    expect(await git(project.home, ["rev-parse", branchHere])).toBe(last);
   });
 
   // INF-5142 part 5: a task branching from work kept here on a branch git

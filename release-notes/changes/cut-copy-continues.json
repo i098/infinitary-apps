@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "cut-copy-continues",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A task's work keeps coming home after its connection drops",
+      "body": "When a connection drops while a task's work is copied from another computer, the next try goes on from where it stopped. Before, each drop started the whole copy again, so a large one on a weak connection might never finish.",
+      "noPicture": "The copy runs in the background, and no screen looks different.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

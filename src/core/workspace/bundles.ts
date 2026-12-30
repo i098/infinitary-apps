@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { bundleSchema } from "@shared/workCopies";
+import { commitSchema } from "@shared/workIdentity";
+import { z } from "zod";
 import { git } from "./git";
 
 /**
@@ -21,16 +24,25 @@ export type MadeBundle = {
   bundle?: { size: number; sha256: string };
 };
 
+const notedBundleSchema = z.object({
+  ref: z.string(),
+  sha: commitSchema,
+  known: z.array(commitSchema),
+  bundle: bundleSchema,
+});
+
 /**
  * Writes `ref` to `file` as a bundle that leaves out what `have` reaches,
  * of the commits this repository has. No bundle when `have` already reaches
- * the ref's commit.
+ * the ref's commit. With `note`, a file that names the bundle, the one in
+ * `file` is answered again while it still serves (`notedBundle`).
  */
 export async function bundleRef(
   repoDir: string,
   ref: string,
   have: readonly string[],
   file: string,
+  note?: string,
 ): Promise<MadeBundle> {
   const sha = await commitOf(repoDir, ref);
   if (!sha) return { sha: null };
@@ -41,10 +53,40 @@ export async function bundleRef(
     10,
   );
   if (!missing) return { sha };
+  const noted = note && (await notedBundle(repoDir, { ref, sha, known }, file, note));
+  if (noted) return { sha, bundle: noted };
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   await rm(file, { force: true });
   await git(repoDir, ["bundle", "create", "--quiet", file, ref, ...known.map((c) => `^${c}`)]);
-  return { sha, bundle: { size: (await stat(file)).size, sha256: await sha256Of(file) } };
+  const bundle = { size: (await stat(file)).size, sha256: await sha256Of(file) };
+  if (note) await writeFile(note, JSON.stringify({ ref, sha, known, bundle }), { mode: 0o600 });
+  return { sha, bundle };
+}
+
+async function notedBundle(
+  repoDir: string,
+  { ref, sha, known }: { ref: string; sha: string; known: readonly string[] },
+  file: string,
+  note: string,
+): Promise<MadeBundle["bundle"]> {
+  const { data: noted } = notedBundleSchema.safeParse(
+    await readFile(note, "utf8")
+      .then(JSON.parse)
+      .catch(() => undefined),
+  );
+  if (noted?.ref !== ref || noted.sha !== sha) return undefined;
+  if (noted.known.length) {
+    const lacking = await git(repoDir, [
+      "rev-list",
+      "--count",
+      ...noted.known,
+      "--not",
+      ...known,
+    ]).catch(() => undefined);
+    if (lacking !== "0") return undefined;
+  }
+  const sha256 = await sha256Of(file).catch(() => undefined);
+  return sha256 === noted.bundle.sha256 ? noted.bundle : undefined;
 }
 
 /**
