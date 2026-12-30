@@ -282,10 +282,11 @@ export type TaskRuntime = {
    * it last reported, and when (`ReportIntake.noteCommittedVersion`,
    * INF-7116 fix 3): read by the report call once the report counts, so the
    * sort at the turn's end stays synchronous unless `committedRead` still
-   * runs. Kept in memory only; a restart forgets it until the next report.
+   * runs; its `end` lets a sort that waits for it go on. Kept in memory only;
+   * a restart forgets it until the next report.
    */
   committed?: CommittedVersion;
-  committedRead?: Promise<void>;
+  committedRead?: { ended: Promise<void>; end: () => void };
   /**
    * Its newest report said its work still runs (`workStillRuns`): it named
    * a check-back, or it was a turn's closing text while a row 3 witness

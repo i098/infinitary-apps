@@ -174,8 +174,9 @@ export class ReportSorting {
     declared: ReportDeclaration | undefined,
   ): Promise<void> {
     const builder = this.core.options.tasks.get(task.id);
-    // Keep ordinary reports synchronous: their sort must precede draining
-    // pending guidance at this idle boundary.
+    // Keep ordinary reports synchronous up to their wake's facts: those must
+    // be read before pending guidance drains at this idle boundary, and only
+    // the version may come later.
     let returned: ReviewReturn = "none";
     // A report naming a check-back, or a turn's closing words while its work
     // still moves, says its work still runs: it returns nothing to the
@@ -226,14 +227,23 @@ export class ReportSorting {
         };
       }
     }
+    const { tasks } = this.core.options;
+    const parts = tasks.readProjection(() =>
+      this.reportWake(task, report, turn, declared, false, returned),
+    );
     if (task.committedRead) {
-      await withinMs(task.committedRead, SORT_VERSION_WAIT_MS);
+      await withinMs(task.committedRead.ended, SORT_VERSION_WAIT_MS);
       if (this.core.disposed()) return;
-      const record = this.core.options.tasks.get(task.id);
+      const record = tasks.get(task.id);
       if (!record || TaskService.isClosed(record)) return;
+      const working = this.core.tasks.get(task.id)?.turn.busy === true;
+      Object.assign(
+        parts,
+        tasks.readProjection(() => parts.atVersion(working)),
+      );
     }
-    this.core.options.tasks.readProjection(() =>
-      this.sortReportInProjection(task, report, turn, declared, returned),
+    tasks.readProjection(() =>
+      this.sortReportInProjection(task, report, turn, declared, returned, parts),
     );
   }
 
@@ -354,25 +364,6 @@ export class ReportSorting {
     // A pass that does not cover the version now on offer is named, so an
     // earlier review never reads as covering later work (INF-3141).
     const earlierPass = earlierPassOf(record?.delivery);
-    const head =
-      task.committed?.head ?? record?.delivery?.validationHead ?? record?.delivery?.headSha;
-    const reread = record ? this.core.reviewToReread(record, head) : undefined;
-    // What the host did with this report for that review: a relay made
-    // mid-turn says what the turn's end will do (`Reviews.answerReturn`).
-    const review = reread && {
-      ...reread,
-      returned:
-        returned ??
-        (pending && record
-          ? (this.core.reviews.answerReturn(
-              record,
-              this.answers(task.id, declared, closingText === true),
-              task.explicitHeard,
-            ) ?? "none")
-          : "none"),
-    };
-    const repairWithoutRoutineReview =
-      record && head && routineRepairReviewDeferred(record, head) ? head : undefined;
     const builtOn = wakeBuiltOn(builtOnRows(this.core.options.tasks, task.id));
     const programBranches = startedProgramBranches(this.core.options.tasks, task.id);
     const wait = pending ? declared?.wait : record?.delivery?.captainWait;
@@ -382,21 +373,6 @@ export class ReportSorting {
       Boolean(wait),
       task.committed,
     );
-    // A report whose work still runs starts no review (row 0e), and when
-    // another row wakes on it, its words say so rather than "start its review".
-    // Unread proof keeps the plain words: row 0d wakes on such a report too
-    // and asks for the review that reads the proof, so holding here would
-    // give the first mate both orders in one wake.
-    const carefulUnreviewed =
-      witnesses.carefulUnreviewed &&
-      (!witnesses.proofUnread &&
-      workStillRuns({
-        ...witnesses,
-        checkBack: declared?.checkBack !== undefined,
-        closingText: closingText === true,
-      })
-        ? { ...witnesses.carefulUnreviewed, held: true as const }
-        : witnesses.carefulUnreviewed);
     const rule = this.core.ruleNotes()?.pointer(task.id);
     // A wait it declared with nothing on the captain's screen to answer is
     // the card the Firstmate owes (INF-11): the wake says what he must decide.
@@ -417,7 +393,7 @@ export class ReportSorting {
     const { turns } = this.core.options.tasks;
     const unheard = turns.unheardReports(task.id, call, report);
     const endedHold = record?.delivery?.endedHold;
-    const wake: TypedWake = {
+    const wake = {
       facts: {
         kind: "report",
         task: { id: task.id, title: task.title },
@@ -462,17 +438,74 @@ export class ReportSorting {
         ...(programBranches.length > 0 ? { programBranches } : {}),
         ...(declared?.result ? { result: declared.result } : {}),
         ...(ci ? { ci } : {}),
-        ...(review ? { review } : {}),
         ...(earlierPass ? { earlierPass } : {}),
-        ...(repairWithoutRoutineReview ? { repairWithoutRoutineReview } : {}),
-        ...(witnesses.proofUnread ? { proofUnread: witnesses.proofUnread } : {}),
-        ...(carefulUnreviewed ? { carefulUnreviewed } : {}),
-        ...(witnesses.unstartedReview ? { unstartedReview: witnesses.unstartedReview } : {}),
         ...(record?.shape?.internal_step === true ? { step: true } : {}),
         ...(witnesses.captainGateOwed ? { cardOwed: true } : {}),
       },
+    } satisfies TypedWake;
+    const atVersion = (working = false) => {
+      const now = this.core.options.tasks.get(task.id);
+      const head = task.committed?.head ?? now?.delivery?.validationHead ?? now?.delivery?.headSha;
+      const reread = now ? this.core.reviewToReread(now, head) : undefined;
+      // What the host did with this report for that review: a relay made
+      // mid-turn says what the turn's end will do (`Reviews.answerReturn`).
+      const review = reread && {
+        ...reread,
+        returned:
+          returned ??
+          (pending && now
+            ? (this.core.reviews.answerReturn(
+                now,
+                this.answers(task.id, declared, closingText === true),
+                task.explicitHeard,
+              ) ?? "none")
+            : "none"),
+      };
+      const repairWithoutRoutineReview =
+        now && head && routineRepairReviewDeferred(now, head) ? head : undefined;
+      const { proofUnread, carefulUnreviewed, unstartedReview } = this.core.ladder.reviewHolds(
+        now,
+        this.core.now(),
+        task.committed,
+      );
+      const seen = {
+        ...witnesses,
+        deliverable: witnesses.deliverable || working,
+        proofUnread,
+        carefulUnreviewed,
+        unstartedReview,
+      };
+      // A report whose work still runs starts no review (row 0e), and when
+      // another row wakes on it, its words say so rather than "start its review".
+      // Unread proof keeps the plain words: row 0d wakes on such a report too
+      // and asks for the review that reads the proof, so holding here would
+      // give the first mate both orders in one wake.
+      const held =
+        !proofUnread &&
+        workStillRuns({
+          ...seen,
+          checkBack: declared?.checkBack !== undefined,
+          closingText: closingText === true,
+        });
+      return {
+        wake: {
+          facts: {
+            ...wake.facts,
+            review,
+            repairWithoutRoutineReview,
+            proofUnread,
+            carefulUnreviewed:
+              carefulUnreviewed && held
+                ? { ...carefulUnreviewed, held: true as const }
+                : carefulUnreviewed,
+            unstartedReview,
+          },
+        },
+        witnesses: seen,
+        review,
+      };
     };
-    return { wake, record, witnesses, stall, recoveryWays, waiting, review };
+    return { record, stall, recoveryWays, waiting, atVersion, ...atVersion() };
   }
 
   /**
@@ -564,6 +597,7 @@ export class ReportSorting {
     turn: TurnActs,
     declared: ReportDeclaration | undefined,
     returned: ReviewReturn,
+    parts: ReturnType<ReportSorting["reportWake"]>,
   ): void {
     const { filed, relayed } = turn;
     const needsFirstmate = declared?.needsFirstmate;
@@ -582,7 +616,6 @@ export class ReportSorting {
       !declared?.checkBack
     )
       return;
-    const parts = this.reportWake(task, report, turn, declared, false, returned);
     const facts = this.sortFacts(task, turn, declared, parts, returned);
     const { programPart } = facts;
     if (this.core.bypassesSupervision(task.id) && !programPart) {

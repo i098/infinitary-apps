@@ -3,12 +3,15 @@ import {
   endTurn,
   fakeCrewmate,
   fakeCrewTimersEachTest,
+  fakeQueuedSteerCrewmate,
   intentOf,
+  type SetupExtras,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 
 fakeCrewTimersEachTest();
@@ -38,9 +41,8 @@ const outcomesOf = (length: number): Outcome[][] =>
 const committedAt = (head: string) =>
   `waiting for its Careful review: committed at ${head.slice(0, 7)}, no review open and no pass covering it`;
 
-async function carefulBuilder() {
-  const crewmate = fakeCrewmate();
-  const h = setup(crewmate);
+async function carefulBuilder(extras: SetupExtras = {}, crewmate = fakeCrewmate()) {
+  const h = setup(crewmate, extras);
   seedProject(h.db, {
     id: "meterlab",
     name: "Meterlab",
@@ -80,10 +82,13 @@ async function carefulBuilder() {
     });
     return call;
   };
+  const steer = () => h.supervisor.steer.steerCrewmate(taskId, "Say where the fix stands.");
+  const turnStarts = (turn: number) =>
+    vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(turn));
   const nextTurn = async () => {
     const turns = crewmate.promptCalls.length;
-    await h.supervisor.steer.steerCrewmate(taskId, "Say where the fix stands.");
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(turns + 1));
+    await steer();
+    await turnStarts(turns + 1);
   };
   return {
     h,
@@ -91,10 +96,12 @@ async function carefulBuilder() {
     holdReads,
     endRead,
     report,
+    steer,
+    turnStarts,
     nextTurn,
     setRigor: (rigor: "standard" | "reviewed") =>
       h.tasks.updateFields(taskId, { policies: { rigor } }, "captain"),
-    endTurn: () => endTurn(crewmate, taskId),
+    endTurn: (closing?: string) => endTurn(crewmate, taskId, closing),
     status: () => h.supervisor.facts.crewStatus(taskId)[0]?.review,
     sorts: () => h.sorts.filter((sort) => sort.taskId === taskId),
     wakes: () => h.ops.filter((line) => line.includes(`reported on task ${taskId}`)),
@@ -164,22 +171,96 @@ describe("the version a Careful report reads", () => {
     expect(b.wakes().at(-1)).toContain(HEADS[0]?.slice(0, 7));
   });
 
-  it("is the newer report's when a second turn reports before the first read ends", async () => {
+  it("sorts an older report before a newer one and asks for one review, of the newer version", async () => {
     const b = await carefulBuilder();
     b.holdReads();
-    b.report("The first fix is committed.");
+    b.report("Nothing is committed yet.");
     await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
     await b.endTurn();
     await b.nextTurn();
-    b.report("The second fix is committed.");
-    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
-    await b.endRead(0, "own commits");
     expect(b.sorts()).toEqual([]);
-    await b.endTurn();
+    b.report("The second fix is committed.");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(b.sorts()).toMatchObject([{ rule: "still-moving" }]);
     await b.endRead(1, "own commits");
-    expect(b.sorts().at(-1)).toMatchObject({ rule: "careful-unreviewed" });
-    for (const wake of b.wakes()) expect(wake).not.toContain(HEADS[0]?.slice(0, 7));
+    await b.endTurn();
+    await b.endRead(0, "own commits");
+    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
+    expect(b.sorts()).toMatchObject([{ rule: "still-moving" }, { rule: "careful-unreviewed" }]);
+    expect(b.wakes()).toHaveLength(1);
+    expect(b.wakes()[0]).toContain("The second fix is committed.");
+    expect(b.wakes()[0]).toContain(HEADS[1]?.slice(0, 7));
     expect(b.status()).toBe(committedAt(HEADS[1] ?? ""));
+  });
+
+  it("never calls a crewmate stopped that took guidance queued at the turn's end", async () => {
+    const b = await carefulBuilder({}, fakeQueuedSteerCrewmate());
+    b.holdReads();
+    b.report("Nothing is committed yet.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.steer();
+    await b.endTurn();
+    await b.turnStarts(2);
+    await b.endRead(0, "no commits");
+    expect(b.sorts()).toMatchObject([{ rule: "still-moving" }]);
+    expect(b.wakes()).toEqual([]);
+  });
+
+  it("never calls a crewmate stopped that was steered while the sort waited", async () => {
+    const b = await carefulBuilder();
+    b.holdReads();
+    b.report("Nothing is committed yet.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.endTurn();
+    await b.nextTurn();
+    await b.endRead(0, "no commits");
+    expect(b.sorts()).toMatchObject([{ rule: "still-moving" }]);
+    expect(b.wakes()).toEqual([]);
+  });
+
+  it("sorts on a job that ran at the turn's end and ended while the sort waited", async () => {
+    let running = true;
+    const b = await carefulBuilder({ hasRunningJobs: () => running });
+    b.holdReads();
+    b.report("The build runs.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.endTurn();
+    running = false;
+    await b.endRead(0, "no commits");
+    expect(b.sorts()).toMatchObject([{ rule: "still-moving" }]);
+    expect(b.wakes()).toEqual([]);
+  });
+
+  it("wakes with the report's own words when a later turn ended while the sort waited", async () => {
+    const b = await carefulBuilder();
+    b.holdReads();
+    b.report("The fix is committed.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.endTurn();
+    await b.nextTurn();
+    await b.endTurn("It stands as I reported.");
+    await b.endRead(0, "own commits");
+    expect(b.wakes()).toHaveLength(2);
+    expect(b.wakes()[0]).toContain("The fix is committed.");
+    expect(b.wakes()[1]).toContain("It stands as I reported.");
+  });
+
+  it("asks for no review that was opened while the sort waited", async () => {
+    const b = await carefulBuilder();
+    b.holdReads();
+    b.report("The fix is committed.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.endTurn();
+    seedTask(b.h.tasks, {
+      id: "review-1",
+      title: "Review the meter fix",
+      status: "running",
+      parentId: b.taskId,
+      shape: { kind: "review", kind_source: "host:review" },
+      createdAt: Date.now(),
+    });
+    await b.endRead(0, "own commits");
+    expect(b.sorts().map(({ rule }) => rule)).not.toContain("careful-unreviewed");
   });
 
   it("never holds a report's sort past 60 seconds", async () => {

@@ -1540,7 +1540,7 @@ export class CrewTurns {
     } else if (report) {
       this.sorting.sortReport(task, report, acts, declared);
     }
-    // After the sort: a put-off still holds the report of the turn that heard it.
+    // After the sort read its witnesses: a put-off still holds the report of the turn that heard it.
     if (leftJob) this.core.cards.putOffs.noteOwnMove(task.id);
     this.afterTurn(task, recoverContext);
   }
