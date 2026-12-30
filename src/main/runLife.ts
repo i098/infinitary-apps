@@ -7,7 +7,7 @@ import { bootedAt } from "@core/helper/lock";
 import { forgetRunAgentFiles, restartOwnJob } from "@core/helper/runAgent";
 import { type RunPipes, watchRunForce } from "@core/helper/runForce";
 import { userUnitsDir } from "@core/helper/serviceLifecycle";
-import { fileWorkEnded, limitStop } from "@core/helper/stopLimit";
+import { limitStop } from "@core/helper/stopLimit";
 import { RunStops, stopRequested, UNASKED_STOP_EXIT } from "@core/helper/unaskedStop";
 import { type RunInstance, watchRunStop } from "@core/helper/windowsTask";
 import { configureSettingsPath } from "@core/hostEnv";
@@ -327,7 +327,6 @@ export class RunLife {
         );
       else then();
     };
-    let finishedInTime = () => true;
     // Electron quits on the first of these; a module loaded later that
     // listens itself (Pi's sign-in store, through signal-exit) would
     // otherwise take the signal and end the process before the core
@@ -336,12 +335,12 @@ export class RunLife {
       if (this.stopping) return;
       this.stopping = true;
       if (this.exitCode === RUN_UPDATED_EXIT)
-        finishedInTime = limitStop({
+        limitStop({
           exitCode: this.exitCode,
           limitMs: (isDev && Number(settingFrom(process.env, "RUN_STOP_LIMIT_MS"))) || undefined,
-          record: (line, recorded) => {
+          record: (line, end) => {
             leaveRun({ ...this.end, lines: [...this.end.lines, line] });
-            askNextStart(recorded);
+            askNextStart(end);
           },
         });
       app.quit();
@@ -422,27 +421,18 @@ export class RunLife {
         });
       });
     // The last line once the core stopped, then the process ends with its code.
-    let ending = false;
-    let exiting = false;
+    let ended = false;
     app.on("will-quit", (event) => {
-      if (exiting) return;
+      if (ended) return;
+      ended = true;
       event.preventDefault();
-      if (ending) return;
-      ending = true;
-      const startsAgain = this.exitCode === RUN_UPDATED_EXIT;
-      void (startsAgain ? fileWorkEnded() : Promise.resolve()).then(() => {
-        stopForceWatch();
-        this.guard?.stop();
-        this.settleSignal();
-        leaveRun(this.end);
-        process.stdout.write(`${RUN_WORDS.stopped}\n`, () =>
-          askNextStart(() => {
-            if (!finishedInTime()) return;
-            exiting = true;
-            app.exit(this.exitCode);
-          }),
-        );
-      });
+      stopForceWatch();
+      this.guard?.stop();
+      this.settleSignal();
+      leaveRun(this.end);
+      process.stdout.write(`${RUN_WORDS.stopped}\n`, () =>
+        askNextStart(() => app.exit(this.exitCode)),
+      );
     });
     return true;
   }

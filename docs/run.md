@@ -324,17 +324,18 @@ Once the limit is over, the run writes one line to its error output, keeps that 
 
 The names are the ones the code gives the parts `stopStep` runs:
 `homing` and `switching` (a start or a switch between first mates still going on), `connection`, `ssh`, `core` and each part the core waits for, such as `lineWritten`, the journal of heavy runs.
-`fileWork` comes last (`fileWorkEnded`):
-the crew,
-the panels and the usage report each give up on a part that takes too long,
-and a file read or write they left behind would hold Electron's exit with no limit,
-so the app's own exit waits until none goes on.
-The limit runs on a thread of its own and ends the process with the system's `_exit`,
-so neither a main thread that never yields nor a file write that never returns holds it up (a write the system itself cannot interrupt, as on a failed disk, holds every end of a process);
-a main thread that does not record the last stop within 5 seconds is not waited for.
-On Windows, where that call is not there, it ends the process by force.
-The library that makes the call (koffi) loads only once the limit is over, since a thread that ends while it loads aborts the whole process.
-Once every part has ended, the limit has too, and the app's own exit follows.
+`exit` stands for the app's own exit, once every part has ended.
+Electron's exit waits for file work the parts gave up on and for each thread, one that reads a mount that stopped answering included,
+so the limit covers it too.
+
+Two things keep the limit, neither on the main thread, which may never yield:
+
+- A thread writes the line and asks the main thread to keep it.
+- A timer of the system itself (`timer_create` on Linux, `dispatch_after_f` on a Mac) ends the process with `_exit` and code 75 five seconds later, if the main thread has not ended it by then.
+  It needs no thread of Node's, so it still ends a run whose exit has stopped its threads; the line may be missing then.
+
+Windows gives the run no such timer: the thread ends the process by force, with another code, and an exit that hangs has no limit.
+A read or write the system itself cannot interrupt, as on a failed disk, holds every end of a process.
 
 A stop that someone asked for has no limit of its own: systemd and launchd end one after 20 seconds, and a person in a terminal can end it.
 
@@ -906,8 +907,8 @@ and which program each recovery button ends and which survives;
 beside a bystander,
 and a program under its number that knows another start keeping going;
 `src/core/helper/stopLimit.test.ts` holds a real process ending at the limit on its stop,
-by a write that never returns, by one the stop gave up on and by a main thread that never yields,
-and one whose stop finished in time ending as it would.
+by a write that never returns, by reads and writes that hold its exit and by a main thread that never yields,
+and one whose stop finishes in time ending as it would.
 `src/core/helper/windowsTask.test.ts` holds the Windows task's file and its command line, what is asked of `schtasks`, and the stop asked through `run-stop.json` and `run-stop-for.json`.
 `tests/e2e/latency.check.spec.ts` prints, on a perf run on a Mac, memory across both programs and the time a request, an answer, a key and a fast-typing burst take to reach the screen, against the window running its first mate itself (`docs/testing.md`, "The latency check").
 `tests/e2e/panels-every-window.spec.ts` holds the panels in that window and in one on another computer: a panel drawn from the first mate's built files, an action answered there, and a panel built again while the window is open.

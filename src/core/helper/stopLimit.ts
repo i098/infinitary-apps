@@ -1,11 +1,9 @@
-import { setTimeout as pause } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
-import { koffiEntry } from "../koffiEntry";
+import koffi from "koffi";
 import { hostPlatform } from "../platform";
 
 export const STOP_LIMIT_MS = 60_000;
 const RECORD_MS = 5_000;
-const FILE_WORK_EVERY_MS = 50;
 
 const going = new Set<string>();
 let changed = () => {};
@@ -21,77 +19,134 @@ export async function stopStep<T>(name: string, work: () => T | Promise<T>): Pro
   }
 }
 
-const fileWorkGoesOn = () =>
-  process.getActiveResourcesInfo().some((name) => /^(FSReq|CloseReq)/.test(name));
-
-export function fileWorkEnded(): Promise<void> {
-  return stopStep("fileWork", async () => {
-    while (fileWorkGoesOn()) await pause(FILE_WORK_EVERY_MS);
-  });
-}
-
-const GOING = 0;
-const FINISHED = 1;
-const RECORDED = 3;
-
 // i18n-exempt: code the limit's thread runs, and a line of the run's own log
 const THREAD_SOURCE = String.raw`
 const { writeSync } = require("node:fs");
-const { parentPort, receiveMessageOnPort, workerData } = require("node:worker_threads");
-const { state, limitMs, recordMs, exitCode, koffiPath, libc } = workerData;
-const GOING = 0;
-const OVER = 2;
-Atomics.wait(state, 0, GOING, limitMs);
-if (Atomics.compareExchange(state, 0, GOING, OVER) === GOING) {
-  let steps = [];
-  for (let next; (next = receiveMessageOnPort(parentPort)); ) steps = next.message;
+const { parentPort, workerData } = require("node:worker_threads");
+const { limitMs, recordMs, exitCode } = workerData;
+let steps = [];
+parentPort.on("message", (going) => {
+  steps = going;
+});
+setTimeout(() => {
+  setTimeout(() => process.kill(process.pid, "SIGKILL"), 2 * recordMs);
   const line =
     "The stop took longer than " + limitMs / 1000 + " s, so the run ends now with code " +
-    exitCode + ". Still going: " + (steps.join(", ") || "nothing it names") + ".";
-  try {
-    writeSync(2, "[infinitary] " + line + "\n");
-  } catch {}
+    exitCode + ". Still going: " + (steps.join(", ") || "exit") + ".";
   parentPort.postMessage(line);
-  Atomics.wait(state, 0, OVER, recordMs);
-  try {
-    require(koffiPath).load(libc).func("void _exit(int code)")(exitCode);
-  } catch {}
-  process.kill(process.pid, "SIGKILL");
-}
+  writeSync(2, "[infinitary] " + line + "\n");
+}, limitMs);
 `;
+
+const CLOCK_MONOTONIC = 1;
+const SIGEV_THREAD = 2;
+
+function endOnLinux(exitCode: number, afterMs: number): () => void {
+  const system = koffi.load("librt.so.1");
+  const exitAddress = system.func("void *dlsym(void *library, const char *name)")(null, "_exit");
+  const event = koffi.struct({
+    value: "int64",
+    signal: "int",
+    notify: "int",
+    call: "void *",
+    attributes: "void *",
+    unused: koffi.array("uint8", 32),
+  });
+  const times = koffi.struct({
+    everySeconds: "int64",
+    everyNanoseconds: "int64",
+    seconds: "int64",
+    nanoseconds: "int64",
+  });
+  const timer: [unknown] = [null];
+  const created = system.func("timer_create", "int", [
+    "int",
+    koffi.pointer(event),
+    koffi.out(koffi.pointer("void *")),
+  ])(
+    CLOCK_MONOTONIC,
+    {
+      value: exitCode,
+      signal: 0,
+      notify: SIGEV_THREAD,
+      call: exitAddress,
+      attributes: null,
+      unused: new Array(32).fill(0),
+    },
+    timer,
+  );
+  const started =
+    created === 0 &&
+    system.func("timer_settime", "int", ["void *", "int", koffi.pointer(times), "void *"])(
+      timer[0],
+      0,
+      {
+        everySeconds: 0,
+        everyNanoseconds: 0,
+        seconds: Math.floor(afterMs / 1000),
+        nanoseconds: (afterMs % 1000) * 1e6,
+      },
+      null,
+    ) === 0;
+  if (!started) throw new Error("the system started no timer");
+  const exit = system.func("void _exit(int code)");
+  return () => exit(exitCode);
+}
+
+function endOnMac(exitCode: number, afterMs: number): () => void {
+  const system = koffi.load("/usr/lib/libSystem.B.dylib");
+  const defaultLookup = -2;
+  const exitAddress = system.func("void *dlsym(intptr_t library, const char *name)")(
+    defaultLookup,
+    "_exit",
+  );
+  const at = system.func("uint64_t dispatch_time(uint64_t from, int64_t nanoseconds)")(
+    0,
+    afterMs * 1e6,
+  );
+  const queue = system.func("void *dispatch_get_global_queue(intptr_t kind, uintptr_t flags)")(
+    0,
+    0,
+  );
+  system.func("void dispatch_after_f(uint64_t at, void *queue, intptr_t value, void *call)")(
+    at,
+    queue,
+    exitCode,
+    exitAddress,
+  );
+  const exit = system.func("void _exit(int code)");
+  return () => exit(exitCode);
+}
+
+function endProcessAfter(exitCode: number, afterMs: number): () => void {
+  const byForce = () => void process.kill(process.pid, "SIGKILL");
+  try {
+    const platform = hostPlatform();
+    if (platform === "win32") return byForce;
+    return (platform === "darwin" ? endOnMac : endOnLinux)(exitCode, afterMs);
+  } catch (error) {
+    // i18n-exempt: the run's own log, never shown to a person.
+    process.stderr.write(`[infinitary] The stop has no timer: ${(error as Error).message}\n`);
+    return byForce;
+  }
+}
 
 export function limitStop(options: {
   exitCode: number;
   limitMs?: number;
-  record: (line: string, recorded: () => void) => void;
-}): () => boolean {
-  const state = new Int32Array(new SharedArrayBuffer(4));
+  record: (line: string, end: () => void) => void;
+}): void {
+  const { exitCode, limitMs = STOP_LIMIT_MS, record } = options;
+  const end = endProcessAfter(exitCode, limitMs + RECORD_MS);
   const thread = new Worker(THREAD_SOURCE, {
     eval: true,
-    workerData: {
-      state,
-      limitMs: options.limitMs ?? STOP_LIMIT_MS,
-      recordMs: RECORD_MS,
-      exitCode: options.exitCode,
-      koffiPath: koffiEntry(),
-      libc: hostPlatform() === "darwin" ? "/usr/lib/libSystem.B.dylib" : "libc.so.6",
-    },
+    workerData: { limitMs, recordMs: RECORD_MS, exitCode },
   });
-  thread.on("message", (line: string) =>
-    options.record(line, () => {
-      Atomics.store(state, 0, RECORDED);
-      Atomics.notify(state, 0);
-    }),
-  );
+  thread.on("message", (line: string) => record(line, end));
   thread.on("error", (error) =>
     // i18n-exempt: the run's own log, never shown to a person.
-    process.stderr.write(`[infinitary] The stop has no limit: ${(error as Error).message}\n`),
+    process.stderr.write(`[infinitary] The stop's thread failed: ${(error as Error).message}\n`),
   );
   changed = () => thread.postMessage([...going]);
   changed();
-  return () => {
-    const finished = Atomics.compareExchange(state, 0, GOING, FINISHED) === GOING;
-    Atomics.notify(state, 0);
-    return finished;
-  };
 }

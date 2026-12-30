@@ -21,11 +21,12 @@ async function stopInItsOwnProcess(
     `
     const { pathToFileURL } = await import("node:url");
     const { appendFile } = await import("node:fs/promises");
-    const { fileWorkEnded, limitStop, stopStep } = await import(pathToFileURL(process.env.SOURCE).href);
-    const finished = limitStop({
+    const { Worker } = await import("node:worker_threads");
+    const { limitStop, stopStep } = await import(pathToFileURL(process.env.SOURCE).href);
+    limitStop({
       exitCode: 75,
       limitMs: ${limitMs},
-      record: (line, recorded) => process.stdout.write("recorded: " + line + "\\n", recorded),
+      record: (line, end) => process.stdout.write("recorded: " + line + "\\n", end),
     });
     ${stop}
   `,
@@ -61,9 +62,9 @@ async function stopInItsOwnProcess(
   return { code, said, log };
 }
 
-function pipeNothingReads(): string {
+function pipesNothingAnswers(): string {
   const pipe = join(scratchDir("stop-limit-pipe-"), "journal");
-  expect(spawnSync("mkfifo", [pipe]).status).toBe(0);
+  expect(spawnSync("mkfifo", [pipe, `${pipe}-write`]).status).toBe(0);
   return pipe;
 }
 
@@ -76,7 +77,7 @@ describe("the limit on a run's whole stop", () => {
       500,
       `await stopStep("connections", () => {});
        await stopStep("core", () => stopStep("lineWritten", () => appendFile(process.env.PIPE, "line")));`,
-      pipeNothingReads(),
+      pipesNothingAnswers(),
     );
     expect(ended).toEqual({
       code: LIMIT_EXIT,
@@ -85,20 +86,16 @@ describe("the limit on a run's whole stop", () => {
     });
   });
 
-  it.skipIf(!POSIX)("ends a stop that gave up on a write that never returns", async () => {
+  it.skipIf(!POSIX)("ends an exit held by reads and writes that never return", async () => {
     const ended = await stopInItsOwnProcess(
       500,
-      `appendFile(process.env.PIPE, "line");
-       await stopStep("crew", () => {});
-       await fileWorkEnded();
-       if (finished()) process.exit(0);`,
-      pipeNothingReads(),
+      `new Worker("require('node:fs').readFileSync(process.env.PIPE)", { eval: true });
+       appendFile(process.env.PIPE + "-write", "line");
+       await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, 200)));
+       process.exit(0);`,
+      pipesNothingAnswers(),
     );
-    expect(ended).toEqual({
-      code: LIMIT_EXIT,
-      said: `recorded: ${line(0.5, "fileWork")}\n`,
-      log: `[infinitary] ${line(0.5, "fileWork")}\n`,
-    });
+    expect(ended.code, ended.log).toBe(LIMIT_EXIT);
   });
 
   it("ends a stop whose main thread never yields", async () => {
@@ -110,21 +107,12 @@ describe("the limit on a run's whole stop", () => {
     });
   });
 
-  it("leaves the end to a stop that finished in time, and takes it from one that did not", async () => {
-    const wait = (ms: number) =>
-      `appendFile(process.env.SOURCE + ".missing/file", "line").catch(() => {});
-       await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, ${ms})));
-       await fileWorkEnded();
-       if (finished()) process.exit(0);
-       setInterval(() => {}, 1000);`;
-    const [inTime, late] = await Promise.all([
-      stopInItsOwnProcess(20_000, wait(100)),
-      stopInItsOwnProcess(
-        200,
-        `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);${wait(0)}`,
-      ),
-    ]);
-    expect(inTime).toEqual({ code: 0, said: "", log: "" });
-    expect(late.code).toBe(LIMIT_EXIT);
+  it("leaves the end to a stop that finishes in time", async () => {
+    const ended = await stopInItsOwnProcess(
+      20_000,
+      `await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, 100)));
+       process.exit(0);`,
+    );
+    expect(ended).toEqual({ code: 0, said: "", log: "" });
   });
 });
