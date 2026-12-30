@@ -158,8 +158,10 @@ export class OwnWindow {
     },
     signal?: AbortSignal,
   ): Promise<HostPanelShot | null | "no-window" | "no-screen"> {
-    if (!this.window && (await this.desktopScreen?.()) === false) return "no-screen";
-    if (!this.window) return "no-window";
+    if (!this.window) {
+      const screen = await this.desktopScreen?.();
+      if (!this.window) return screen === false ? "no-screen" : "no-window";
+    }
     if (!this.takesPanelCaptures())
       throw new Error(
         "Infinitary's window on this computer is older than its first mate and cannot photograph a panel; quit Infinitary and open it again",

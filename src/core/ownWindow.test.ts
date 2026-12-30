@@ -140,6 +140,21 @@ describe("this computer's window, as a first mate a command started asks it", ()
       await expect(asked).resolves.toBeNull();
     });
 
+    it("asks a window that opens while the screen is being read", async () => {
+      const sent: OwnWindowAsked[] = [];
+      const own = new OwnWindow(
+        (asked) => sent.push(asked),
+        async () => {
+          own.here(connection(["window-panel-capture"]).viewer);
+          return false;
+        },
+      );
+      const asked = own.capturePanel(panel);
+      await expect.poll(() => sent.length).toBe(1);
+      own.answer(sent[0]?.id ?? "", { kind: "capture-panel", picture: "no-panel" });
+      await expect(asked).resolves.toBeNull();
+    });
+
     it("refuses in plain words a window from before the ask, which would never answer it", async () => {
       const { own, sent } = firstMate();
       own.here(connection(["message-picture-sets"]).viewer);
