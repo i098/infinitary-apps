@@ -167,7 +167,7 @@ describe("a failed start that found no room", () => {
     ["tries it once for each reset", false, [1, 2, 3, 3]],
     ["tries nothing more after a person stopped it", true, [1, 1, 1, 1]],
   ])(
-    "waits for the model a task names while another model has room, and %s",
+    "waits for the model a task names while another model at its level has room, and %s",
     async (_, stopped, tries) => {
       let asked = 0;
       const { supervisor, reading, sessionSpecs, tasks } = world(undefined, {
@@ -177,6 +177,7 @@ describe("a failed start that found no room", () => {
           return undefined;
         },
       });
+      reading.more = [{ id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", level: "high" }];
       const { taskId, started } = await supervisor.intake.commission({
         title: "Rework the sync engine",
         intent: intentOf("rework the sync engine"),

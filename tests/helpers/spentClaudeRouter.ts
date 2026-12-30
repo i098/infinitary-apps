@@ -18,8 +18,8 @@ export type SpentReading = {
   resetsAtMs: number | undefined;
   haikuLeft?: number;
   opusLeft?: number;
-  /** Other Claude models at low with an allowance of their own and room, ranked before Haiku. */
-  more?: { id: string; label: string }[];
+  /** Other Claude models with an allowance of their own and room, at low unless `level` says otherwise, ranked before Haiku. */
+  more?: { id: string; label: string; level?: Slot }[];
   /** Whether Use on leaves the task an account serving the model; every account is on All projects when unset. */
   servesProject?: (taskId: string | undefined, modelId: string | undefined) => boolean;
   /**
@@ -47,7 +47,9 @@ export function spentClaudeRouter(db: AppDatabase, reading: SpentReading) {
       : {
           [`${opus.provider}/${opus.id}`]: ["high", "medium"],
           [`${haiku.provider}/${haiku.id}`]: ["low"],
-          ...Object.fromEntries(more().map((model) => [`${haiku.provider}/${model.id}`, ["low"]])),
+          ...Object.fromEntries(
+            more().map((model) => [`${haiku.provider}/${model.id}`, [model.level ?? "low"]]),
+          ),
         };
   const slotsOf = (model: { provider: string; id: string }) =>
     slots()[`${model.provider}/${model.id}`] ?? [];
