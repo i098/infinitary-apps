@@ -164,6 +164,48 @@ describe("a failed start that found no room", () => {
   );
 
   it.each([
+    ["tries it once for each reset", false, [1, 2, 3, 3]],
+    ["tries nothing more after a person stopped it", true, [1, 1, 1, 1]],
+  ])(
+    "waits for the model a task names while another model has room, and %s",
+    async (_, stopped, tries) => {
+      let asked = 0;
+      const { supervisor, reading, sessionSpecs, tasks } = world(undefined, {
+        selectForSpawn: (read) => {
+          asked += 1;
+          read.opusLeft = 0;
+          return undefined;
+        },
+      });
+      const { taskId, started } = await supervisor.intake.commission({
+        title: "Rework the sync engine",
+        intent: intentOf("rework the sync engine"),
+        shape: { intelligence: "low", override_model_id: `${opus.provider}/${opus.id}` },
+      });
+      await started;
+      const read = async (opusLeft: number) => {
+        reading.opusLeft = opusLeft;
+        await supervisor.starts.allowanceRead("local");
+        await supervisor.watch.sweepGates(Date.now());
+        await tick();
+        return asked;
+      };
+      expect(await read(0)).toBe(0);
+      expect(tasks.get(taskId)).toMatchObject({ status: "open", startPolicy: "when-ready" });
+      const tried = [await read(90)];
+      expect(JSON.parse(tasks.get(taskId)?.startNotice ?? "null")?.room).toEqual({
+        device: "local",
+        resets: reading.resetsAtMs,
+      });
+      if (stopped) tasks.starts.declareCaptainStop(taskId, "firstmate");
+      reading.resetsAtMs = Date.now() + 8 * HOUR;
+      for (let again = 0; again < 3; again++) tried.push(await read(90));
+      expect(tried).toEqual(tries);
+      expect(sessionSpecs).toEqual([]);
+    },
+  );
+
+  it.each([
     ["lists only other models", { lists: "gpt-6.1-terra" }],
     ["is withheld", { withheld: "sign-in refused" }],
   ])(
