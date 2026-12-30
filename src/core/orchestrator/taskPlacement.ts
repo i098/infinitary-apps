@@ -52,7 +52,7 @@ import type { CardService } from "./cardService";
 import type { PlacementRecord, TaskRuntime } from "./crewRuntime";
 import type { CrewmateComputers } from "./crewSession";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
-import { decideHeld } from "./spentStarts";
+import { decideHeld, noModelHere } from "./spentStarts";
 
 /** A computer that builds an unsafe data reader's fence (`fenced-reader.md`). */
 const FENCED_READER = contractChange("fenced-reader");
@@ -278,7 +278,13 @@ export class TaskPlacement {
     return model ? `${model.provider}/${model.id}` : undefined;
   }
 
-  async onLadder(
+  async noAccountHere(shape: WorkShape | null | undefined, taskId: string): Promise<Error> {
+    const routed = shape ? await this.onLadder(LOCAL_MACHINE_ID, shape, taskId) : undefined;
+    // i18n-exempt: a start's failure, served to the first mate's model and kept as the reason
+    return noModelHere(routed, "No eligible account can serve the selected model now.");
+  }
+
+  private async onLadder(
     deviceId: string,
     shape: WorkShape,
     taskId?: string,

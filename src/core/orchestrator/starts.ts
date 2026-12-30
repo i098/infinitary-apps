@@ -682,12 +682,7 @@ export class CrewStarts {
         !accountId &&
         this.core.options.accountlessServes?.(routedModel) !== true
       ) {
-        const shape = record?.shape;
-        const reread = shape
-          ? await this.core.placement.onLadder(LOCAL_MACHINE_ID, shape, taskId)
-          : undefined;
-        // i18n-exempt: a start's failure, served to the first mate's model and kept as the reason
-        throw noModelHere(reread, "No eligible account can serve the selected model now.");
+        throw await this.core.placement.noAccountHere(record?.shape, taskId);
       }
       if (accountId) task.accountId = accountId;
       // Care must be stamped before opening the session: its first request

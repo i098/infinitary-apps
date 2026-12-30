@@ -260,6 +260,7 @@ export const DESKTOP_SUITES = [
   "personal-runbooks.spec.ts",
   "phase1-shell.spec.ts",
   "phase6-voice.spec.ts",
+  "picked-model-spent-start.spec.ts",
   "placed-account.spec.ts",
   "plain-history.spec.ts",
   "plan-part-at-approval.spec.ts",

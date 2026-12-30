@@ -1,14 +1,16 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import { savedStartNotice } from "../../src/core/tasks/roomRetry";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { STARTER_SLOTS } from "../../src/shared/modelSlots";
 import type { CatalogModelView } from "../../src/shared/quota";
 import { CLAUDE_CREW_ACCOUNT, FIRSTMATE_MODEL_KEY, launchClaudeCrew } from "./claudeCrew";
 import type { LaunchedApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { regionShot } from "./pictures";
+import { seedQuotaFixture } from "./quotaFixtures";
 import { openGroup, openRecord, recordCard } from "./rails";
 import { readSavedData } from "./savedData";
 import { claudeStarter } from "./starters";
@@ -34,18 +36,13 @@ test.afterEach(async () => {
 
 async function readAllowance(app: LaunchedApp, percentRemaining: number): Promise<void> {
   const dir = await app.app.evaluate(() => process.env.INFINITARY_QUOTA_FIXTURE_DIR as string);
-  const now = Date.now();
-  const file = join(dir, "snapshot.json");
-  const snapshot = JSON.parse(readFileSync(file, "utf8"));
+  const snapshot = JSON.parse(readFileSync(join(dir, "snapshot.json"), "utf8"));
   for (const provider of snapshot.providers)
     for (const window of provider.windows) window.percentRemaining = percentRemaining;
-  writeFileSync(file, JSON.stringify({ ...snapshot, fetchedAt: now }));
-  writeFileSync(
-    join(dir, "models.json"),
-    JSON.stringify({
-      generatedAt: new Date(now).toISOString(),
-      models: catalogAt(percentRemaining),
-    }),
+  seedQuotaFixture(
+    dir,
+    { ...snapshot, fetchedAt: Date.now() },
+    { generatedAt: new Date().toISOString(), models: catalogAt(percentRemaining) },
   );
   await app.page.evaluate(() => window.infinitary.quota.refresh());
 }
@@ -90,8 +87,9 @@ test("a task whose picked model is spent waits for the reset and then starts by 
   expect(failed?.reason).toMatch(/Claude allowance for .+ tasks is spent; it resets /);
   expect(failed?.room?.resets).toBeGreaterThan(asked + HOUR);
   const line = await waitLine();
-  expect(line).toContain("It starts again by itself once a subscription there has room.");
-  await expect(recordCard(page)).toContainText("It starts again by itself");
+  const waits = m.taskQueueWaitCouldNotStartRetries({ reason: failed?.reason ?? "" });
+  expect(line).toContain(waits);
+  await expect(recordCard(page)).toContainText(waits);
 
   await readAllowance(launched, 0);
   expect(notice()).toEqual(failed);
