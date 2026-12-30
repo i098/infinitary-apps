@@ -117,6 +117,7 @@ export type IdleLadderHost = Pick<
         | "answeredAt"
         | "failedAt"
         | "committed"
+        | "committedRead"
         | "workRuns"
         | "quietLook"
         | "priorityTurn"
@@ -486,12 +487,14 @@ export class IdleLadder {
   /**
    * Careful work committed at the version its last report read, with no
    * review open and no pass covering it (INF-7116 fix 3; `carefulReviewOwed`).
-   * The report's sort and the crew status read it.
+   * While that read still runs the kept version is an earlier report's, and
+   * owes nothing. The report's sort and the crew status read it.
    */
   carefulUnreviewed(
     record: TaskRecord,
     committed = this.host.runtime(record.id)?.committed,
   ): CarefulReviewOwed | undefined {
+    if (this.host.runtime(record.id)?.committedRead) return undefined;
     if (committed && routineRepairReviewDeferred(record, committed.head)) return undefined;
     return carefulReviewOwed({
       rigor: this.host.tasks.policiesOf(record)?.rigor.value,

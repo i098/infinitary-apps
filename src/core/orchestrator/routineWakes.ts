@@ -63,6 +63,7 @@ const REPORT_FACT: Record<keyof FactsOf<"report">, "now" | "waits" | "beside"> =
   programBranches: "beside",
   ci: "beside",
   earlierPass: "beside",
+  versionUnread: "beside",
   heldPart: "beside",
 };
 

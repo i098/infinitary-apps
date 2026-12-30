@@ -13,8 +13,9 @@ import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
+import type { ReportDeclaration } from "../tasks/taskTurns";
 import { seedProject } from "../workspace/seedProject";
-import { earlierPassText } from "./reportWakes";
+import { earlierPassText, VERSION_UNREAD_WORDS } from "./reportWakes";
 
 fakeCrewTimersEachTest();
 
@@ -75,11 +76,11 @@ async function carefulBuilder(extras: SetupExtras = {}, crewmate = fakeCrewmate(
     else read.resolve({ dirty: false, unlandedCommits: outcome === "own commits" ? 1 : 0 });
     await vi.advanceTimersByTimeAsync(0);
   };
-  const report = (text: string) => {
+  const report = (text: string, declared: ReportDeclaration = {}) => {
     const onReport = h.specs.at(-1)?.onReport;
     if (!onReport) throw new Error("Missing production report callback");
     const call = { receipt: undefined as string | undefined };
-    void Promise.resolve(onReport(text, undefined, {})).then((receipt) => {
+    void Promise.resolve(onReport(text, undefined, declared)).then((receipt) => {
       call.receipt = receipt;
     });
     return call;
@@ -92,9 +93,31 @@ async function carefulBuilder(extras: SetupExtras = {}, crewmate = fakeCrewmate(
     await steer();
     await turnStarts(turns + 1);
   };
+  const secondReportOutlastsTheLimit = async (declared?: ReportDeclaration) => {
+    holdReads();
+    report("The first fix is committed.");
+    await endRead(0, "own commits");
+    await endTurn(crewmate, taskId);
+    await nextTurn();
+    report("The second fix is committed.", declared);
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await endTurn(crewmate, taskId);
+    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
+  };
+  const openReview = () =>
+    seedTask(h.tasks, {
+      id: "review-1",
+      title: "Review the meter fix",
+      status: "running",
+      parentId: taskId,
+      shape: { kind: "review", kind_source: "host:review" },
+      createdAt: Date.now(),
+    });
   return {
     h,
     taskId,
+    secondReportOutlastsTheLimit,
+    openReview,
     holdReads,
     endRead,
     report,
@@ -253,14 +276,7 @@ describe("the version a Careful report reads", () => {
     b.report("The fix is committed.");
     await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
     await b.endTurn();
-    seedTask(b.h.tasks, {
-      id: "review-1",
-      title: "Review the meter fix",
-      status: "running",
-      parentId: b.taskId,
-      shape: { kind: "review", kind_source: "host:review" },
-      createdAt: Date.now(),
-    });
+    b.openReview();
     expect(b.sorts()).toEqual([]);
     await b.endRead(0, "own commits");
     await vi.waitFor(() => expect(b.sorts()).toMatchObject([{ rule: "stopped" }]));
@@ -300,24 +316,87 @@ describe("the version a Careful report reads", () => {
     expect(b.sorts()).toHaveLength(1);
   });
 
-  it("sorts on the version saved earlier when the read outlasts 60 seconds, then keeps the late one", async () => {
+  it("says a version unread after 60 seconds is unread, then asks for its review once it is read", async () => {
     const b = await carefulBuilder();
-    b.holdReads();
-    b.report("The first fix is committed.");
-    await b.endRead(0, "own commits");
-    await b.endTurn();
-    const sortsBefore = b.sorts().length;
-    await b.nextTurn();
-    b.report("The second fix is committed.");
-    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
-    await b.endTurn();
-    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
-    expect(b.sorts()).toHaveLength(sortsBefore + 1);
-    expect(b.wakes().at(-1)).toContain(HEADS[0]?.slice(0, 7));
-    expect(b.status()).toBe(committedAt(HEADS[0] ?? ""));
+    await b.secondReportOutlastsTheLimit();
+    expect(b.sorts()).toMatchObject([{ rule: "careful-unreviewed" }, { rule: "stopped" }]);
+    expect(b.wakes()).toHaveLength(2);
+    expect(b.wakes()[1]).toContain("The second fix is committed.");
+    expect(b.wakes()[1]).toContain(VERSION_UNREAD_WORDS);
+    expect(b.wakes()[1]).not.toContain(HEADS[0]?.slice(0, 7));
+    expect(b.status()).toBeUndefined();
+
     await b.endRead(1, "own commits");
+    expect(b.sorts()).toHaveLength(3);
+    expect(b.sorts()[2]).toMatchObject({ rule: "careful-unreviewed", verdict: "captain" });
+    expect(b.wakes()).toHaveLength(3);
+    expect(b.wakes()[2]).toContain("The second fix is committed.");
+    expect(b.wakes()[2]).toContain(HEADS[1]?.slice(0, 7));
+    expect(b.wakes()[2]).not.toContain(VERSION_UNREAD_WORDS);
     expect(b.status()).toBe(committedAt(HEADS[1] ?? ""));
-    expect(b.sorts()).toHaveLength(sortsBefore + 1);
+  });
+
+  it("asks for the late version's review when a review passed the version before it", async () => {
+    const b = await carefulBuilder();
+    seedDelivery(b.h.tasks, b.taskId, {
+      reviewVerdict: "pass",
+      reviewSha: HEADS[0],
+      reviewedAt: Date.now(),
+      headSha: HEADS[0],
+    });
+    vi.mocked(b.h.workspace.reviewChangeReading).mockImplementation(async (_repo, head) =>
+      (head === HEADS[0] ? "a" : "b").repeat(64),
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await b.secondReportOutlastsTheLimit();
+    expect(b.wakes().at(-1)).toContain(VERSION_UNREAD_WORDS);
+    await b.endRead(1, "own commits");
+    await vi.waitFor(() => expect(b.sorts().at(-1)).toMatchObject({ rule: "careful-unreviewed" }));
+    expect(b.wakes().at(-1)).toContain(HEADS[1]?.slice(0, 7));
+  });
+
+  it("asks once for a late version that two ended turns waited for", async () => {
+    const b = await carefulBuilder();
+    await b.secondReportOutlastsTheLimit();
+    await b.nextTurn();
+    await b.endTurn("It stands as I reported.");
+    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
+    expect(b.wakes()).toHaveLength(3);
+    await b.endRead(1, "own commits");
+    expect(b.wakes()).toHaveLength(4);
+    expect(b.wakes()[3]).toContain("It stands as I reported.");
+    expect(b.wakes()[3]).toContain(HEADS[1]?.slice(0, 7));
+  });
+
+  type Builder = Awaited<ReturnType<typeof carefulBuilder>>;
+  it.each<[string, (b: Builder) => unknown, Outcome]>([
+    ["the late read finds no commits", () => {}, "no commits"],
+    ["git fails in the end", () => {}, "git failed"],
+    ["a review opened meanwhile", (b) => b.openReview(), "own commits"],
+    ["a newer report counted", (b) => b.report("The third fix is committed."), "own commits"],
+    [
+      "the task closed",
+      (b) =>
+        b.h.tasks.close(b.taskId, { status: "dropped", reason: "cancelled", actor: "captain" }),
+      "own commits",
+    ],
+  ])("sorts a report no second time when %s", async (_when, meanwhile, outcome) => {
+    const b = await carefulBuilder();
+    await b.secondReportOutlastsTheLimit();
+    await meanwhile(b);
+    await b.endRead(1, outcome);
+    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
+    expect(b.sorts()).toHaveLength(2);
+  });
+
+  it("asks for no review of a late version whose report named a check-back", async () => {
+    const b = await carefulBuilder();
+    await b.secondReportOutlastsTheLimit({
+      checkBack: { minutes: 20, waitingFor: "the meter suite" },
+    });
+    expect(b.sorts()).toHaveLength(2);
+    await b.endRead(1, "own commits");
+    expect(b.sorts()).toHaveLength(2);
   });
 
   it("stays cleared when an older read ends after a report made while the task was not Careful", async () => {

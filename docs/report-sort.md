@@ -363,10 +363,18 @@ and a review started or a verdict recorded since that read leaves the kept versi
 The call waits 5 seconds at most for that read, so a slow one does not hold the receipt past the command's own 60 second limit.
 A report that carries a validation record waits without a limit for that record's own git reads first, since they can refuse it.
 A version read that takes longer goes on, and the sort at the turn's end waits for it, 60 seconds at most, before it decides.
-Past that, or once a newer report counts, it sorts on the version the task kept before, so an older report is always sorted before a newer one.
+Past that, or once a newer report counts, it sorts with the version unread, so an older report is always sorted before a newer one.
+While a version is unread,
+the version the task kept before is an earlier report's:
+it owes no review,
+on the wake or in the crew status,
+and the wake says that the app has not read the report's own version yet (`versionUnread`).
+Once a read past the 60 seconds ends, the last sort that waited for it runs once more, without another report, when the task then owes a review.
+A task closed by then, or a read that a newer report replaced, is not sorted again.
+An open review does not wait for this read: the host reads the branch itself when it returns the report (`Reviews.returnToReview`).
 A sort that waits has read its other facts at the turn's end, before queued guidance goes out, and takes only the version and the reviews of it from after the wait (`atVersion`).
 A crewmate that works again by then counts as moving, so no wake calls it stopped.
-The read still writes its version once it ends, for the crew status and the next report's sort.
+The read still writes its version once it ends.
 Only the newest report's read writes the kept version (`TaskRuntime.committedRead`), so an older, slower read never replaces it.
 Row 0e also owes a review for an exact effect asked at the builder's version, even where a pass carried from an earlier version covers it or the branch holds no commits of its own, as a release's does (INF-15068): only a review at that version clears the effect, so the captain's card, their click and its start stay refused until one does (`docs/delivery-rigor.md`, "Visible validation effects").
 A review started or a verdict recorded since the newest such effect was asked has read it, so it owes nothing more until the builder asks again; an open review gets the builder's report returned with the effect to clear instead (`Reviews.returnToReview`).

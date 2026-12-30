@@ -287,6 +287,32 @@ describe("a builder's no-commit answer to its review's findings (INF-9867)", () 
     }
   });
 
+  it("returns a new commit to its open reviewer while the builder's version read is still held", async () => {
+    const env = await reviewedBuilder();
+    try {
+      const fixed = await commit(env, "fix: hand the other repair over");
+      let endRead = (_status: { dirty: boolean; unlandedCommits: number }) => {};
+      vi.mocked(env.workspace.taskWorkStatus).mockReturnValue(
+        new Promise((resolve) => {
+          endRead = resolve;
+        }),
+      );
+      const sorts = env.sorts.length;
+      const reported = env.builderReports("call", "The hand-over is committed.");
+      await vi.advanceTimersByTimeAsync(5_000);
+      await reported;
+      await vi.waitFor(() => expect(env.rereads()).toHaveLength(1));
+      expect(env.rereads()[0]).toContain(`at ${fixed}: The hand-over is committed.`);
+      await vi.advanceTimersByTimeAsync(60_000);
+      endRead({ dirty: false, unlandedCommits: 1 });
+      await tick();
+      expect(env.rereads()).toHaveLength(1);
+      expect(env.sorts).toHaveLength(sorts);
+    } finally {
+      env.repo.dispose();
+    }
+  });
+
   // While the reviewer's own question card is up it is the captain's turn:
   // a report then is not returned, and once the card is gone the next is.
   it("returns no report while the reviewer's own card is up, and the next one once it is closed", async () => {

@@ -231,20 +231,35 @@ export class ReportSorting {
     const parts = tasks.readProjection(() =>
       this.reportWake(task, report, turn, declared, false, returned),
     );
-    if (task.committedRead) {
-      await withinMs(task.committedRead.ended, SORT_VERSION_WAIT_MS);
-      if (this.core.disposed()) return;
-      const record = tasks.get(task.id);
-      if (!record || TaskService.isClosed(record)) return;
-      const working = this.core.tasks.get(task.id)?.turn.busy === true;
-      Object.assign(
-        parts,
-        tasks.readProjection(() => parts.atVersion(working)),
+    const sort = () =>
+      tasks.readProjection(() =>
+        this.sortReportInProjection(task, report, turn, declared, returned, parts),
       );
-    }
-    tasks.readProjection(() =>
-      this.sortReportInProjection(task, report, turn, declared, returned, parts),
+    const read = task.committedRead;
+    if (!read) return sort();
+    read.newestSort = parts;
+    const ended = await withinMs(read.ended, SORT_VERSION_WAIT_MS);
+    if (this.takesVersionWhileOpen(task, parts)) sort();
+    if (ended !== "timed-out") return;
+    void read.ended.then(() => {
+      if (read.newestSort !== parts) return;
+      if (this.takesVersionWhileOpen(task, parts) && parts.owesReview) sort();
+    });
+  }
+
+  private takesVersionWhileOpen(
+    task: TaskRuntime,
+    parts: ReturnType<ReportSorting["reportWake"]>,
+  ): boolean {
+    const { tasks } = this.core.options;
+    const record = this.core.disposed() ? undefined : tasks.get(task.id);
+    if (!record || TaskService.isClosed(record)) return false;
+    const working = this.core.tasks.get(task.id)?.turn.busy === true;
+    Object.assign(
+      parts,
+      tasks.readProjection(() => parts.atVersion(working)),
     );
+    return true;
   }
 
   /**
@@ -441,8 +456,10 @@ export class ReportSorting {
     } satisfies TypedWake;
     const atVersion = (working = false) => {
       const current = this.core.options.tasks.get(task.id);
-      const head =
-        task.committed?.head ?? current?.delivery?.validationHead ?? current?.delivery?.headSha;
+      const versionUnread = task.committedRead ? (true as const) : undefined;
+      const head = versionUnread
+        ? undefined
+        : (task.committed?.head ?? current?.delivery?.validationHead ?? current?.delivery?.headSha);
       const reread = current ? this.core.reviewToReread(current, head) : undefined;
       // What the host did with this report for that review: a relay made
       // mid-turn says what the turn's end will do (`Reviews.answerReturn`).
@@ -491,6 +508,7 @@ export class ReportSorting {
         wake: {
           facts: {
             ...wake.facts,
+            versionUnread,
             review,
             repairWithoutRoutineReview,
             proofUnread,
@@ -504,6 +522,7 @@ export class ReportSorting {
         },
         witnesses: seen,
         review,
+        owesReview: carefulUnreviewed !== undefined && !held,
       };
     };
     return { record, stall, recoveryWays, waiting, atVersion, ...atVersion() };
