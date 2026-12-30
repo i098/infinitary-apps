@@ -892,8 +892,8 @@ class PhoneSession(
         val kind = decoded.kind ?: throw PhoneError.InvalidReply
         // A welcome is heard only once it is this phone's home: a home it refuses never keeps the words at In reach.
         if (kind != "welcome") { hear(); framed = now() }
-        // A held catch-up covers only the run of replayed pushes; anything else shows it first, but a call's frame,
-        // which may come in the middle of that run.
+        // A held catch-up covers only the run of replayed pushes; anything else shows it first, but a call's frame
+        // or a card picture, which may come in the middle of that run.
         if (kind != "push" && !ofCall) showHeld()
         when (kind) {
             "welcome" -> welcome(frame, socket)

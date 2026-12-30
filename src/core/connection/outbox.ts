@@ -321,6 +321,8 @@ export class Outbox {
       ? [{ data, fin: true, ...(done ? { done } : {}) }]
       : this.piecesOf(data, order, done);
     if (about === "result") for (const piece of pieces) piece.answer = true;
+    const goesBetweenParts =
+      sentAs === "picture" && this.callsBetween && data.length <= LONGEST_PICTURE_BETWEEN_PARTS;
     const frame: Frame = {
       pieces,
       begun: false,
@@ -328,7 +330,7 @@ export class Outbox {
       bytes: data.length,
       long: data.length > this.pieceSize(),
       passed: 0,
-      ...(sentAs === "picture" && this.callsBetween ? { wholePicture: data } : {}),
+      ...(goesBetweenParts ? { wholePicture: data } : {}),
     };
     if (typeof about === "object") this.replaceOlder(about);
     this.place(frame);
@@ -406,19 +408,14 @@ export class Outbox {
 
   private bringPicture(): void {
     const first = this.queue[0] as Frame;
-    if (first.about === undefined || first.about === "call") return;
+    if (first.about === "call") return;
     const newestRate = this.rates.at(-1)?.rate ?? 0;
-    const most = Math.min(
-      newestRate * PICTURE_WITHIN_MS,
-      LONGEST_PICTURE_BETWEEN_PARTS,
-      first.bytes - first.passed,
-    );
+    const most = Math.min(newestRate * PICTURE_WITHIN_MS, first.bytes - first.passed);
     const at = this.queue.findIndex(
-      ({ about, wholePicture, bytes }, index) =>
-        about === undefined || (index > 0 && wholePicture !== undefined && bytes <= most),
+      ({ about, wholePicture }) => about === undefined || wholePicture !== undefined,
     );
     const frame = this.queue[at];
-    if (!frame?.wholePicture) return;
+    if (at < 1 || !frame?.wholePicture || frame.bytes > most) return;
     this.queue.splice(at, 1);
     for (const wait of this.awaited)
       if (wait.after === frame) wait.after = this.queue[at - 1] as Frame;
@@ -456,6 +453,7 @@ export class Outbox {
       const done = frame.pieces.at(-1)?.done;
       for (const piece of frame.pieces) this.counted(piece, -1);
       frame.pieces = this.piecesOf(data, false, done);
+      frame.bytes = data.length;
       for (const piece of frame.pieces) this.counted(piece, 1);
       frame.about = { ...about, channel: REPLACED_PUSH_CHANNEL };
     }

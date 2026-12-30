@@ -781,10 +781,45 @@ describe("a card's pictures while a long board goes", () => {
     expect(Math.max(...link.arrived.map((one) => one.bytes))).toBeLessThanOrEqual(PHONE_PART_BYTES);
   });
 
-  it("wait for the link's first measure", () => {
+  it("let by no more than the new length of a board that a newer one replaced", () => {
+    let beforeTheNewestEnded = 0;
+    const link = boardGoing(340);
+    const replaced = push(2, "inf:tasks", BOARD);
+    link.out.send(replaced.text, undefined, replaced.about);
+    const newest = push(3, "inf:tasks", BOARD);
+    link.out.send(
+      newest.text,
+      () => {
+        beforeTheNewestEnded = wholePictures(link, PICTURE).length;
+      },
+      newest.about,
+    );
+    for (let n = 0; n < 30; n++) link.out.send("p".repeat(PICTURE), undefined, "picture");
+    while (link.out.waiting > 0) link.tick();
+    expect(beforeTheNewestEnded).toBe(2 * Math.floor(BOARD / PICTURE));
+  });
+
+  it("arrive in the order they were asked for, with a board waiting and with none", () => {
+    const link = boardGoing(200);
+    const arrived: string[] = [];
+    const askForTwo = () => {
+      link.out.send("p".repeat(250_000), () => arrived.push("first, longer"), "picture");
+      link.out.send("p".repeat(100_000), () => arrived.push("second, shorter"), "picture");
+      while (link.out.waiting > 0) link.tick();
+      return arrived.splice(0);
+    };
+    expect(askForTwo()).toEqual(["first, longer", "second, shorter"]);
+    expect(askForTwo()).toEqual(["first, longer", "second, shorter"]);
+  });
+
+  it("wait until an answer measures a rate that carries them", () => {
+    const FIRST_ANSWER_READ = 100;
     const link = boardGoing(340);
     link.out.send("p".repeat(PICTURE), undefined, "picture");
-    while (link.now() < 80) link.tick();
+    while (link.now() < FIRST_ANSWER_READ) link.tick();
+    expect(link.out.unanswered).toBeLessThan(
+      link.arrived.reduce((sum, { bytes }) => sum + bytes, 0),
+    );
     expect(wholePictures(link, PICTURE)).toEqual([]);
     while (link.out.waiting > 0) link.tick();
     expect(wholePictures(link, PICTURE)).toHaveLength(1);

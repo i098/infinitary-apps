@@ -15,10 +15,10 @@ export function readsCallBetweenParts(version: string, changes?: readonly string
 }
 
 /**
- * The line feed that starts a call's frame, so a device tells it from a part
- * while a frame's parts are arriving. No part starts with one: JSON as the
- * home writes it holds none, and the outbox never cuts a part before one. A
- * JSON reader skips it, so the frame is read as it stands.
+ * The line feed that starts a call's frame or a card picture, so a device
+ * tells it from a part while a frame's parts are arriving. No part starts
+ * with one: JSON as the home writes it holds none, and the outbox never cuts
+ * a part before one. A JSON reader skips it, so the frame is read as it stands.
  */
 export const BETWEEN_PARTS = Buffer.from("\n", "utf8");
 

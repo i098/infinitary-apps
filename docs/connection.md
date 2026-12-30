@@ -432,10 +432,10 @@ A device that pings nothing of its own is heard only in its pongs and requests, 
 A device that stops reading and sends nothing is still cut within two heartbeats; one whose own pings still arrive cuts the link itself once nothing reaches it (`homeLink.ts`; the phone's silence watch, `docs/ios.md`).
 A beat that fell due while the home's process was held, such as by work that kept its event loop busy past a heartbeat, runs as the process wakes, before the event loop has read what the devices sent meanwhile, so the beat judges one turn later (`setImmediate`), after that read: a device whose pong waited in its socket through the hold stays, and one that sent nothing since the beat before the hold is cut.
 
-Frames wait in the order they were sent, with two exceptions: a click's answer does not wait behind long reads queued before it, and a call's voice waits behind no list (below).
-The sender says what each frame is (`FrameAbout`): a numbered push, a `live` frame, a `result`, or a frame of a `call`.
+Frames wait in the order they were sent, with three exceptions: a click's answer does not wait behind long reads queued before it, and a call's voice and a card's pictures do not wait behind a whole list (below).
+The sender says what each frame is (`FrameAbout`): a numbered push, a `live` frame, a `result`, a frame of a `call`, or a card `picture`.
 A push, a live frame or a result of at most one piece goes ahead of the results longer than one piece at the end of the queue that have not begun; a long result lets at most its own length go ahead of it, so a stream of pushes never keeps it waiting for good.
-A frame already begun ends whole before anything else, frames that go ahead keep their order among themselves, so pushes keep their numbered order, and nothing goes ahead of a frame sent with nothing said of it, such as a welcome or an order.
+A frame already begun ends whole before anything but a call's frames and card pictures, frames that go ahead keep their order among themselves, so pushes keep their numbered order, and nothing goes ahead of a frame sent with nothing said of it, such as a welcome or an order.
 A newer whole list (`WHOLE_LISTS`: a card list, or a whole board) replaces each older push it covers that is still waiting and has not begun, as a replay does ("Catching up"): that push goes in its own place as the empty push on `inf:replaced` under its own number, so the device's numbering stays whole.
 Results already come in whatever order the answers finish ("Requests"),
 and a view takes a push that lands before an older read's answer as newer than it (`src/renderer/src/plugins/reads/executor.ts`;
@@ -505,7 +505,7 @@ On a phone, one that comes in the middle of a replay leaves the catch-up held ("
 To any other device a call's frame waits as a live frame or an answer does.
 
 A card picture (`inf:cards:picture`) goes to such a device the same way, behind the call's frames, so a card's pictures do not wait for a whole task board.
-Nothing on its way changes a picture, since its name is minted once for its bytes, so it may pass any push or answer; it never passes a welcome or an order.
+Nothing on its way changes a picture, since its name is minted once for its bytes, so it may pass any push or answer; it never passes a welcome, an order or an earlier picture that may go this way too.
 It goes as one message,
 and the device hears nothing until all of it has arrived,
 so it goes between parts only once the rate the device's newest answer measured carries it within a second (`PICTURE_WITHIN_MS` in `outbox.ts`),
