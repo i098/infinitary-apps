@@ -1,6 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import {
+  captureRefusedLine,
+  noScreenReason,
+  noWindowReason,
+} from "../../src/core/personal/captureWords";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedMockModelCatalog } from "./accountFixtures";
 import { endCommands, run, runEnv } from "./commandRun";
@@ -108,18 +113,16 @@ for (const rail of ["left", "right"] as const) {
   });
 }
 
-for (const { session, sessionEnv, refusal } of [
+for (const { session, sessionEnv, reason } of [
   {
     session: "with no screen",
     sessionEnv: () => ({ XDG_RUNTIME_DIR: scratchDir("infinitary-no-session-") }),
-    refusal:
-      "this computer cannot photograph panels, because only an open window draws them and no Infinitary window can open on a computer with no screen; go on without a picture, and say so in your report.",
+    reason: noScreenReason(MOCK_PANEL_ID),
   },
   {
     session: "with a screen",
     sessionEnv: () => ({ DISPLAY: process.env.DISPLAY as string }),
-    refusal:
-      "the capture found no Infinitary window open on this computer, and only an open window draws the panels; capture again once the captain's window is open.",
+    reason: noWindowReason(MOCK_PANEL_ID),
   },
 ]) {
   test(`a command ${session} and no window open tells its crewmate why it has no picture, and the build goes on`, async () => {
@@ -150,7 +153,7 @@ for (const { session, sessionEnv, refusal } of [
         })
         .toBe(true);
 
-      const refused = `Could not capture "${MOCK_PANEL_ID}": "${MOCK_PANEL_ID}" could not be photographed: ${refusal}`;
+      const refused = captureRefusedLine(MOCK_PANEL_ID, reason);
       expect(captureAnswers(provider)).toEqual([refused, refused]);
       ran.child.kill("SIGTERM");
       await ran.exited;

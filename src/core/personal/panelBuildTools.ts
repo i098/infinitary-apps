@@ -8,6 +8,7 @@ import type { HostPanelCapture } from "../host";
 import { stoppedLine } from "../panels/panelRuntimes";
 import type { PanelStop } from "../panels/panelStops";
 import { formatPanelLint, lintPanelSources } from "../plugins/pluginLint";
+import { noScreenReason, noWindowReason } from "./captureWords";
 import { extensionSources, isPanelFolder, workingTree } from "./liveWorkspace";
 import { mountLine, mountOf, type PanelMountsHolder } from "./panelMounts";
 
@@ -204,19 +205,11 @@ export class PanelBuildTools {
         return { ok: false, id, reason: `"${id}" could not be photographed: ${why}` };
       }
       if (shot === "no-screen") {
-        return {
-          ok: false,
-          id,
-          reason: `"${id}" could not be photographed: this computer cannot photograph panels, because only an open window draws them and no Infinitary window can open on a computer with no screen; go on without a picture, and say so in your report`,
-        };
+        return { ok: false, id, reason: noScreenReason(id) };
       }
       // Whatever the window last said of the panel, no window was there to photograph it in.
       if (shot === "no-window") {
-        return {
-          ok: false,
-          id,
-          reason: `"${id}" could not be photographed: the capture found no Infinitary window open on this computer, and only an open window draws the panels; capture again once the captain's window is open`,
-        };
+        return { ok: false, id, reason: noWindowReason(id) };
       }
       if (!shot) {
         return {
