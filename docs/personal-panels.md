@@ -297,6 +297,9 @@ The window sends the answer on `inf:plugins:personal:mounts` whenever it changes
 `capture_panel` then photographs the docked panel, and when it is not on screen it says why in the same words; a refused panel is never photographed, since what the rail holds under its id is another panel, and a gathered one has nothing on screen to photograph.
 The supervisor puts each place's answer on the task's timeline, never the feed.
 What the crewmate does with an answer is its judgment, written in the `personal-panel` skill: a reason in its own files it fixes and places again, renaming a folder whose id another panel holds; a reason outside them (the captain's layout, the captain's panels switched off) it reports in plain words with `waiting_on_captain`, which keeps the task open ("Report, commit, close"), and it never moves or hides the captain's other panels; a panel folded for room or gathered into More is built and on the captain's rail, so it reports where the panel sits and never collapses, moves or hides another panel to make room.
+On a computer with no screen it still places its version and handles every reason the place names,
+then reports without a picture and without `waiting_on_captain`,
+since neither the missing picture nor a window that does not answer there is the captain's to end.
 The host holds no close of its own.
 The captain can see a placed version on the captain's rail, with the running dot, before the report: that is the cost of checking it where the captain sees it.
 The first mate's "your surfaces" read the same answer ("Fix forward, remove").

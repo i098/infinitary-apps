@@ -535,6 +535,12 @@ Two places, and the skill for the data source you need (`github-prs`, `quota`,
   The placed version shows with the running dot
   until your report commits it; a save after placing runs out of sight again
   until you place again.
+- On a computer with no screen no window can open, and `{{tool:capture_panel}}`
+  answers that this computer cannot photograph panels. Place your version there
+  all the same, and handle every fault or reason that `{{tool:lint_panel}}` and
+  `{{tool:place_panel}}` name, as below. With none left, report without a picture
+  and say so. Neither the missing picture nor a window that does not answer the
+  place there is a reason for `waiting_on_captain`.
 
 If the window drew it, report in one line what the panel does. If it folded it
 for room or gathered it into the More row, the panel is built and on his rail,
