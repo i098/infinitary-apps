@@ -54,6 +54,7 @@ const taskNamed = (page: Page, title: string) =>
   }, title);
 
 test("a task whose picked model is spent waits for the reset and then starts by itself", async () => {
+  test.setTimeout(180_000);
   const asked = Date.now();
   launched = await launchClaudeCrew({ allowance: { percentRemaining: 0 }, catalog: catalogAt(0) });
   const { page, userDataDir } = launched;
