@@ -58,9 +58,7 @@ async function firstmateHearsReport(provider: MockProviderServer): Promise<void>
           .filter((body) => body.includes(FIRSTMATE_PERSONA))
           .flatMap((body) => latestServedTurn(body)?.segments ?? [])
           .some(
-            ({ body }) =>
-              body.includes(" reported on task ") &&
-              body.includes(`"${MOCK_PANEL_TITLE}": ${MOCK_PANEL_REPORT}`),
+            ({ origin, body }) => origin === "crewmate-report" && body.includes(MOCK_PANEL_REPORT),
           ),
       { timeout: 180_000 },
     )
