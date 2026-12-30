@@ -717,7 +717,6 @@ describe("a call's frame between parts", () => {
   });
 });
 
-// Issue #2934: a card's pictures waited behind the whole task board, 1.4 MB at the 340 KB/s one phone measured.
 describe("a card's pictures while a long board goes", () => {
   const BOARD = 1_462_043;
   const PICTURE = 162_000;

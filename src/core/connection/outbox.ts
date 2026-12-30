@@ -110,8 +110,7 @@ type Frame = {
   /** A piece of it was written, so the rest goes next and nothing comes between. */
   begun: boolean;
   about: Exclude<FrameAbout, "picture"> | undefined;
-  /** The whole text of a card picture that may go between another frame's parts (`bringPicture`). */
-  picture?: Buffer;
+  wholePicture?: Buffer;
   /** Its length in bytes, and whether that was more than one piece when it was sent. */
   bytes: number;
   long: boolean;
@@ -328,7 +327,7 @@ export class Outbox {
       bytes: data.length,
       long: data.length > this.pieceSize(),
       passed: 0,
-      ...(sentAs === "picture" && this.callsBetween ? { picture: data } : {}),
+      ...(sentAs === "picture" && this.callsBetween ? { wholePicture: data } : {}),
     };
     if (typeof about === "object") this.replaceOlder(about);
     this.place(frame);
@@ -409,11 +408,11 @@ export class Outbox {
     if (first.about === undefined || first.about === "call") return;
     const most = Math.min(this.carriedWithin(PICTURE_WITHIN_MS), first.bytes - first.passed);
     const at = this.queue.findIndex(
-      ({ about, picture, bytes }, index) =>
-        about === undefined || (index > 0 && picture !== undefined && bytes <= most),
+      ({ about, wholePicture, bytes }, index) =>
+        about === undefined || (index > 0 && wholePicture !== undefined && bytes <= most),
     );
     const frame = this.queue[at];
-    if (!frame?.picture) return;
+    if (!frame?.wholePicture) return;
     this.queue.splice(at, 1);
     for (const wait of this.awaited)
       if (wait.after === frame) wait.after = this.queue[at - 1] as Frame;
@@ -421,7 +420,7 @@ export class Outbox {
     const done = frame.pieces.at(-1)?.done;
     for (const piece of frame.pieces) this.counted(piece, -1);
     const whole: Piece = {
-      data: Buffer.concat([BETWEEN_PARTS, frame.picture]),
+      data: Buffer.concat([BETWEEN_PARTS, frame.wholePicture]),
       fin: true,
       answer: true,
       ...(done ? { done } : {}),

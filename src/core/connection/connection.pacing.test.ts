@@ -325,7 +325,6 @@ describe("pacing and liveness", () => {
     }
   });
 
-  // Issue #2934: a card's pictures stayed dark on a phone until the whole task board had arrived.
   it.each([
     {
       device: "one that reads a call between parts",
