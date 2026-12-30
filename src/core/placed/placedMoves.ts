@@ -1,6 +1,6 @@
 import { mkdirSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { preparedPublicationRemote } from "@shared/contributions";
 import { HERE } from "@shared/deviceNames";
 import type { WorkOrderChannel, WorkOrderResponse } from "@shared/work";
@@ -35,7 +35,7 @@ export type PlacedMovesHost = {
     ref: ReadableRef,
     size: number,
     dir: string,
-    file: string,
+    name: string,
   ): Promise<void>;
   seed(deviceId: string, taskId: string): Promise<string>;
   movingOrigin(
@@ -91,8 +91,15 @@ export class PlacedMoves {
       const sha = await this.host.take(deviceId, taskId, repoDir, "branch", ref);
       if (!sha || !(await commitOf(repoDir, out.head)))
         throw new Error("The task's commits did not arrive here.");
-      mkdirSync(join(pack, ".."), { recursive: true, mode: 0o700 });
-      await this.host.download(deviceId, taskId, "move", out.pack.size, join(pack, ".."), pack);
+      mkdirSync(dirname(pack), { recursive: true, mode: 0o700 });
+      await this.host.download(
+        deviceId,
+        taskId,
+        "move",
+        out.pack.size,
+        dirname(pack),
+        basename(pack),
+      );
       if ((await sha256Of(pack)) !== out.pack.sha256)
         throw new Error("The moved work that arrived is not what was packed.");
       return { head: out.head, branch: out.branch, repoDir };

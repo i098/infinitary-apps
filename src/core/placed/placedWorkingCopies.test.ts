@@ -3,14 +3,16 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { ChangePresentationDraft } from "@shared/changePresentation";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
@@ -626,19 +628,8 @@ describe("a task that runs on a computer that runs work", () => {
   });
 
   it("keeps a cut bundle's pieces only for an offer of the same size and digest, and removes no file it did not write", async () => {
-    const {
-      home,
-      project,
-      work,
-      started,
-      branchHere,
-      bring,
-      film,
-      link,
-      third,
-      partsHere,
-      folder,
-    } = await cutCopy("t-offers");
+    const { project, work, started, branchHere, bring, film, link, third, partsHere, folder } =
+      await cutCopy("t-offers");
     const cut = async () => {
       link.cutAt = third;
       await expect(bring()).rejects.toThrow("went mid-request");
@@ -650,6 +641,14 @@ describe("a task that runs on a computer that runs work", () => {
     expect(await cut()).toEqual(fromZero);
     const [ofFirst = ""] = partsHere();
     writeFileSync(join(folder, "branch-notes.txt"), "the person's own notes\n");
+
+    link.offer = (made) => ({ ...made, bundle: { ...made.bundle, sha256: "0".repeat(64) } });
+    expect(await cut()).toEqual(fromZero);
+    expect(partsHere()).toHaveLength(2);
+    expect(partsHere()).not.toContain(ofFirst);
+    link.offer = undefined;
+    expect(await cut()).toEqual(fromZero);
+    expect(partsHere().sort()).toEqual([ofFirst, "branch-notes.txt"].sort());
 
     link.offer = (made) => ({ ...made, bundle: { ...made.bundle, size: made.bundle.size + 1 } });
     await expect(bring()).rejects.toThrow("changed there");
@@ -672,17 +671,44 @@ describe("a task that runs on a computer that runs work", () => {
     expect(link.asked).toEqual([]);
     expect(await git(project.home, ["rev-parse", branchHere])).toBe(started);
     expect(partsHere()).toEqual(["branch-notes.txt"]);
+  });
 
+  it("writes and removes nothing through a link in the task's folder, and brings the work home once it is gone", async () => {
+    const { project, branchHere, bring, film, link, third, partsHere, folder } =
+      await cutCopy("t-linked");
+    const tip = await film("feat: the film");
+    link.cutAt = third;
+    await expect(bring()).rejects.toThrow("went mid-request");
+    const [active = ""] = partsHere();
+    writeFileSync(join(folder, `branch-1-${"0".repeat(64)}.bundle`), "an older one\n");
+    const contents = (dir: string) =>
+      readdirSync(dir)
+        .sort()
+        .map((name) => [name, readFileSync(join(dir, name)).toString("base64")]);
+    const theirs = contents(folder);
     const elsewhere = scratchDir("infinitary-linked-move-");
-    const theirs = ["branch-notes.txt", ofFirst].sort();
-    for (const name of theirs) writeFileSync(join(elsewhere, name), "kept elsewhere\n");
-    rmSync(folder, { recursive: true });
-    symlinkSync(elsewhere, folder, "junction");
-    const last = await film("feat: the last film");
+
+    for (const linked of [folder, dirname(folder)]) {
+      const target = join(elsewhere, basename(linked));
+      renameSync(linked, target);
+      symlinkSync(target, linked, "junction");
+      await expect(bring()).rejects.toThrow("a link stands in its place");
+      expect(contents(folder)).toEqual(theirs);
+      rmSync(linked);
+      renameSync(target, linked);
+    }
+
+    const outside = join(elsewhere, active);
+    linkSync(join(folder, active), outside);
+    const shared = readFileSync(outside);
+    link.asked.length = 0;
+    await expect(bring()).rejects.toThrow("a link stands in its place");
+    expect(link.asked.splice(0)).toEqual([third]);
+    expect(readFileSync(outside).equals(shared)).toBe(true);
+    expect(partsHere()).toEqual([]);
     await bring();
-    expect(await git(project.home, ["rev-parse", branchHere])).toBe(last);
-    expect(readdirSync(elsewhere).sort()).toEqual(theirs);
-    expect(home.tasks.get("t-offers")?.shape?.home_copy?.sha).toBe(last);
+    expect(link.asked).toEqual([0, PLACED_COPY_CHUNK_BYTES, third]);
+    expect(await git(project.home, ["rev-parse", branchHere])).toBe(tip);
   });
 
   it.each(["retired", "discarded"] as const)(

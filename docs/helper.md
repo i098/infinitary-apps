@@ -2499,7 +2499,17 @@ A feature that touches what a computer holds, its sign-ins, allowance, models, c
 
 A computer on a build without a change keeps today's behavior: the home sends it nothing the change adds and reads nothing from it, as for a task's stay ("A task's stay", above).
 
-Pieces already built once for every computer: an account owner (`createOwnAccounts`, above, "Its own sign-ins"), the receive of a task's evidence, source and handed files, a card's recording and a working copy's seed, artifact and bundle, with its gap, overrun and short-write guards (`writePiece`, `src/core/files/pieces.ts`), one queue of turns per key (`KeyedTurns`, `src/core/keyedTurns.ts`), the administrator policy (`createManagedPolicy`, `docs/managed-policy.md`), the git hosts a sign-in answers (`forgeGitHosts`), a secret request's one operation (`oneOperation`), whether a run reaches the real fseventsd (`reachesNoFseventsd`) and a crewmate turn's retry count (`CREWMATE_RETRIES`).
+Pieces already built once for every computer:
+
+- An account owner (`createOwnAccounts`, above, "Its own sign-ins").
+- The receive of a file in pieces, with its gap, overrun and short-write guards (`writePiece`, `src/core/files/pieces.ts`).
+  It takes a task's evidence, source and handed files, a card's recording and a working copy's seed and artifact.
+- One queue of turns per key (`KeyedTurns`, `src/core/keyedTurns.ts`).
+- The administrator policy (`createManagedPolicy`, `docs/managed-policy.md`).
+- The git hosts a sign-in answers (`forgeGitHosts`).
+- A secret request's one operation (`oneOperation`).
+- Whether a run reaches the real fseventsd (`reachesNoFseventsd`).
+- A crewmate turn's retry count (`CREWMATE_RETRIES`).
 
 A difference between "this computer" and "a computer that runs work" stands only for one of the seven listed reasons (`docs/principles.md`): owns, one record, link, older, nobody there, platform or captain.
 The same reasons decide every other setup a feature may leave out, such as a Windows PC, a phone or a computer with no screen ("A new feature works in every setup", `docs/principles.md`).

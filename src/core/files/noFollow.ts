@@ -7,8 +7,9 @@ import { hostPlatform } from "../platform";
 /**
  * The one walk and the one write for a task's folder copied between
  * computers: the record a work computer sends home and the home's copy of
- * it (docs/helper/record-copy-links.md), and a computer's work handed to
- * the first mate (docs/devices.md, "The work already there"). A link, a
+ * it (docs/helper/record-copy-links.md), a task's work coming home as a
+ * bundle (docs/helper/a-cut-copy-goes-on.md), and a computer's work handed
+ * to the first mate (docs/devices.md, "The work already there"). A link, a
  * Windows junction included, is read as a link: never walked into, read
  * through or written through, so a copy never reaches a file outside the
  * folder.
@@ -140,7 +141,11 @@ function segmentsOf(name: string): string[] | undefined {
  * stands when `make` is set. `dir` itself is the copy's own and taken as it
  * is.
  */
-async function realFolders(dir: string, folders: readonly string[], make: boolean) {
+export async function realFolders(
+  dir: string,
+  folders: readonly string[],
+  make: boolean,
+): Promise<boolean> {
   let at = dir;
   if (make) await mkdir(dir, { recursive: true });
   for (const folder of folders) {
@@ -202,12 +207,14 @@ export async function openFound(dir: string, name: string): Promise<FileHandle |
  * Refused, writing nothing, when the name could lead outside `dir`, when a
  * link stands at it or at a folder above it, or when the file there is a
  * hard link (another name shares its bytes, as a Windows sign-in's is). A
- * folder it needs is made as a real folder.
+ * folder it needs is made as a real folder, and the file with `mode` when
+ * absent.
  */
 export async function writeInside(
   dir: string,
   name: string,
   piece: { size: number; offset: number; data: string },
+  mode?: number,
 ): Promise<boolean> {
   const segments = segmentsOf(name);
   if (!segments) return false;
@@ -217,7 +224,7 @@ export async function writeInside(
   if (before && (!before.isFile() || before.nlink > 1)) return false;
   let handle: FileHandle;
   try {
-    handle = await open(path, constants.O_RDWR | constants.O_CREAT | NO_FOLLOW);
+    handle = await open(path, constants.O_RDWR | constants.O_CREAT | NO_FOLLOW, mode);
   } catch (caught) {
     // A link swapped in after the lstat above: O_NOFOLLOW refuses it.
     if ((caught as NodeJS.ErrnoException).code === "ELOOP") return false;

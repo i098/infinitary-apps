@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
-import { rm, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { speaksInfinitaryNames } from "@shared/contractFeatures";
 import { preparedPublicationRemote } from "@shared/contributions";
@@ -42,8 +42,7 @@ import { type ClosedCopy, retireClosedCopy, type StayingCopy } from "../computer
 import { DeviceOutOfReachError } from "../connection/connection";
 import { ComputerBehindError, contractChange, listsChange } from "../connection/contractChanges";
 import { runtimeRefusal } from "../environments/runtimeFacts";
-import { entriesOf, kindAt } from "../files/noFollow";
-import { writePiece } from "../files/pieces";
+import { entriesOf, openFound, realFolders, writeInside } from "../files/noFollow";
 import { mountsSaid } from "../folderMounts";
 import { KeyedTurns } from "../keyedTurns";
 import { type AppPaths, crewmatePlacedDir } from "../paths";
@@ -218,8 +217,8 @@ export class PlacedCopies {
       serial: (key, run) => this.serial(key, run),
       ask: (deviceId, channel, args) => this.ask(deviceId, channel, args),
       take: (deviceId, taskId, repoDir, ref, to) => this.take(deviceId, taskId, repoDir, ref, to),
-      download: (deviceId, taskId, ref, size, dir, file) =>
-        this.download(deviceId, taskId, ref, size, dir, file),
+      download: (deviceId, taskId, ref, size, dir, name) =>
+        this.download(deviceId, taskId, ref, size, dir, name),
       seed: (deviceId, taskId) => this.seed(deviceId, taskId),
       movingOrigin: (deviceId, taskId, repoId) => this.movingOrigin(deviceId, taskId, repoId),
     });
@@ -1449,10 +1448,14 @@ export class PlacedCopies {
       await this.landing(taskId, finish);
       return sha;
     }
-    const dir = this.arrivingDir(taskId);
-    const file = join(dir, partName(ref, bundle));
+    const { crewmatesDir } = this.options.paths;
+    const name = `${taskId}/move/${partName(ref, bundle)}`;
+    const file = join(crewmatesDir, name);
+    const part = await openFound(crewmatesDir, name).catch(() => undefined);
+    const held = part ? (await part.stat()).size : 0;
+    await part?.close();
     const receive = own ? `refs/infinitary/received/${randomUUID()}` : to;
-    await this.download(deviceId, taskId, ref, bundle.size, dir, file);
+    await this.download(deviceId, taskId, ref, bundle.size, crewmatesDir, name, held);
     try {
       const from =
         branch === undefined
@@ -1464,13 +1467,9 @@ export class PlacedCopies {
       });
     } finally {
       if (own) await git(repoDir, ["update-ref", "-d", receive]).catch(() => {});
-      await rm(file, { force: true });
+      await this.dropParts(taskId, ref);
     }
     return sha;
-  }
-
-  private arrivingDir(taskId: string): string {
-    return join(this.options.paths.crewmatesDir, taskId, "move");
   }
 
   private async dropParts(
@@ -1478,10 +1477,11 @@ export class PlacedCopies {
     ref: BundledRef,
     offered?: MadeBundle["bundle"],
   ): Promise<void> {
-    const dir = this.arrivingDir(taskId);
+    const { crewmatesDir } = this.options.paths;
+    const dir = join(crewmatesDir, taskId, "move");
     const kept = offered && partName(ref, offered);
     try {
-      if ((await kindAt(dir)) !== "folder") return;
+      if (!(await realFolders(crewmatesDir, [taskId, "move"], false))) return;
       for (const { name, kind } of await entriesOf(dir))
         if (kind === "file" && PART_NAME.exec(name)?.[1] === ref && name !== kept)
           await rm(join(dir, name), { force: true });
@@ -1497,13 +1497,9 @@ export class PlacedCopies {
     ref: ReadableRef,
     size: number,
     dir: string,
-    file: string,
+    name: string,
+    held = 0,
   ): Promise<void> {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    let held = await stat(file).then(
-      ({ size }) => size,
-      () => 0,
-    );
     while (held < size) {
       const piece = await this.ask(deviceId, "inf:working-copy:read", [
         { task: taskId, ref, offset: held },
@@ -1511,11 +1507,13 @@ export class PlacedCopies {
       try {
         if (piece.size !== size || piece.offset !== held || piece.data.length === 0)
           throw new Error("The bundle changed there while it was being read.");
-        ({ held } = await writePiece(file, piece, "bundle"));
+        if (!(await writeInside(dir, name, piece, 0o600)))
+          throw new Error("The bundle was not written here: a link stands in its place.");
       } catch (caught) {
-        await rm(file, { force: true });
+        if (ref !== "move") await this.dropParts(taskId, ref);
         throw caught;
       }
+      held += Buffer.byteLength(piece.data, "base64");
     }
   }
 
