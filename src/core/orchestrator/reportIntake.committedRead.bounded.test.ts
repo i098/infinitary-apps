@@ -11,8 +11,10 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
+import { earlierPassText } from "./reportWakes";
 
 fakeCrewTimersEachTest();
 
@@ -261,6 +263,28 @@ describe("the version a Careful report reads", () => {
     });
     await b.endRead(0, "own commits");
     expect(b.sorts().map(({ rule }) => rule)).not.toContain("careful-unreviewed");
+  });
+
+  it("names no earlier pass once the read carried it to the reported version", async () => {
+    const b = await carefulBuilder();
+    seedDelivery(b.h.tasks, b.taskId, {
+      reviewVerdict: "pass",
+      reviewSha: HEADS[1],
+      reviewChange: "a".repeat(64),
+      reviewedAt: Date.now(),
+      headSha: HEADS[0],
+    });
+    b.holdReads();
+    b.report("The fix is rebased.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.endTurn();
+    expect(b.sorts()).toEqual([]);
+    await b.endRead(0, "own commits");
+    await vi.waitFor(() => expect(b.sorts()).toMatchObject([{ rule: "stopped" }]));
+    expect(b.wakes()).toHaveLength(1);
+    expect(b.wakes()[0]).not.toContain(
+      earlierPassText({ read: HEADS[1] ?? "", offered: HEADS[0] ?? "" }),
+    );
   });
 
   it("never holds a report's sort past 60 seconds", async () => {

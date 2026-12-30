@@ -361,9 +361,6 @@ export class ReportSorting {
       key: held.key || held.id,
       title: held.title,
     }));
-    // A pass that does not cover the version now on offer is named, so an
-    // earlier review never reads as covering later work (INF-3141).
-    const earlierPass = earlierPassOf(record?.delivery);
     const builtOn = wakeBuiltOn(builtOnRows(this.core.options.tasks, task.id));
     const programBranches = startedProgramBranches(this.core.options.tasks, task.id);
     const wait = pending ? declared?.wait : record?.delivery?.captainWait;
@@ -438,33 +435,36 @@ export class ReportSorting {
         ...(programBranches.length > 0 ? { programBranches } : {}),
         ...(declared?.result ? { result: declared.result } : {}),
         ...(ci ? { ci } : {}),
-        ...(earlierPass ? { earlierPass } : {}),
         ...(record?.shape?.internal_step === true ? { step: true } : {}),
         ...(witnesses.captainGateOwed ? { cardOwed: true } : {}),
       },
     } satisfies TypedWake;
     const atVersion = (working = false) => {
-      const now = this.core.options.tasks.get(task.id);
-      const head = task.committed?.head ?? now?.delivery?.validationHead ?? now?.delivery?.headSha;
-      const reread = now ? this.core.reviewToReread(now, head) : undefined;
+      const current = this.core.options.tasks.get(task.id);
+      const head =
+        task.committed?.head ?? current?.delivery?.validationHead ?? current?.delivery?.headSha;
+      const reread = current ? this.core.reviewToReread(current, head) : undefined;
       // What the host did with this report for that review: a relay made
       // mid-turn says what the turn's end will do (`Reviews.answerReturn`).
       const review = reread && {
         ...reread,
         returned:
           returned ??
-          (pending && now
+          (pending && current
             ? (this.core.reviews.answerReturn(
-                now,
+                current,
                 this.answers(task.id, declared, closingText === true),
                 task.explicitHeard,
               ) ?? "none")
             : "none"),
       };
       const repairWithoutRoutineReview =
-        now && head && routineRepairReviewDeferred(now, head) ? head : undefined;
+        current && head && routineRepairReviewDeferred(current, head) ? head : undefined;
+      // A pass that does not cover the version now on offer is named, so an
+      // earlier review never reads as covering later work (INF-3141).
+      const earlierPass = earlierPassOf(current?.delivery);
       const { proofUnread, carefulUnreviewed, unstartedReview } = this.core.ladder.reviewHolds(
-        now,
+        current,
         this.core.now(),
         task.committed,
       );
@@ -499,6 +499,7 @@ export class ReportSorting {
                 ? { ...carefulUnreviewed, held: true as const }
                 : carefulUnreviewed,
             unstartedReview,
+            earlierPass,
           },
         },
         witnesses: seen,
