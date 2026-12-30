@@ -92,6 +92,8 @@ async function carefulBuilder() {
     endRead,
     report,
     nextTurn,
+    setRigor: (rigor: "standard" | "reviewed") =>
+      h.tasks.updateFields(taskId, { policies: { rigor } }, "captain"),
     endTurn: () => endTurn(crewmate, taskId),
     status: () => h.supervisor.facts.crewStatus(taskId)[0]?.review,
     sorts: () => h.sorts.filter((sort) => sort.taskId === taskId),
@@ -190,6 +192,38 @@ describe("the version a Careful report reads", () => {
     expect(b.sorts()).toEqual([]);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(b.sorts()).toHaveLength(1);
+  });
+
+  it("sorts on the version saved earlier when the read outlasts 60 seconds, then keeps the late one", async () => {
+    const b = await carefulBuilder();
+    b.holdReads();
+    b.report("The first fix is committed.");
+    await b.endRead(0, "own commits");
+    await b.endTurn();
+    const sortsBefore = b.sorts().length;
+    await b.nextTurn();
+    b.report("The second fix is committed.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    await b.endTurn();
+    await vi.advanceTimersByTimeAsync(SORT_WITHIN_MS);
+    expect(b.sorts()).toHaveLength(sortsBefore + 1);
+    expect(b.wakes().at(-1)).toContain(HEADS[0]?.slice(0, 7));
+    expect(b.status()).toBe(committedAt(HEADS[0] ?? ""));
+    await b.endRead(1, "own commits");
+    expect(b.status()).toBe(committedAt(HEADS[1] ?? ""));
+    expect(b.sorts()).toHaveLength(sortsBefore + 1);
+  });
+
+  it("stays cleared when an older read ends after a report made while the task was not Careful", async () => {
+    const b = await carefulBuilder();
+    b.holdReads();
+    b.report("The fix is committed.");
+    await vi.advanceTimersByTimeAsync(RECEIPT_WITHIN_MS);
+    b.setRigor("standard");
+    b.report("The fix needs no review.");
+    b.setRigor("reviewed");
+    await b.endRead(0, "own commits");
+    expect(b.status()).toBeUndefined();
   });
 
   it("sorts nothing for a task closed while the read ran", async () => {
