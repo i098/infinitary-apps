@@ -128,6 +128,9 @@ work on this computer opens by name on one they placed at a level it may use (`R
 at the level it sits at (`servedBucket`),
 so a drop is said and an On demand ask waits as for any other model.
 With none there it does not start (`RouteResult.ownLevels`): the runtime's own default could be a model Not in use.
+A pin whose allowance is spent comes before this wait:
+the start waits for that allowance's reset instead ("A start a spent allowance stops" below),
+since the pin can take the work then with the levels still empty.
 What each use does while it waits:
 
 | Use | While it waits |
@@ -582,6 +585,9 @@ The projection reads only what was saved when the choice was made, so a later re
 
 The crew account the model ranking reads is the account the task binds.
 At home `AccountSelector.crewAccount` previews the same model-scoped choice `selectForSpawn` records, by the one account rule (`docs/quota.md`, "Which account serves").
+When no account can serve the model now,
+it answers the one that only a spent allowance keeps from it,
+so the model reads as spent until that account's reset and never takes the room of an account that cannot serve it.
 On a computer that runs work it is the pool's own binding for that model.
 
 ## Operations

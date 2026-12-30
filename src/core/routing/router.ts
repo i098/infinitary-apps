@@ -79,7 +79,8 @@ export type RouteResult = {
    * Set when nothing could serve because the person's own levels hold no
    * model available where the task runs (`RoutingRung` "waiting"): the task
    * waits for one (`levelsHold.ts`), and no model Not in use stands in, the
-   * runtime's own default included. Never beside a model the task names.
+   * runtime's own default included. Never beside a model the task names, nor
+   * beside `spent`: a used-up pin's reset is what the task then waits for.
    */
   levelsWait?: true;
   /**
@@ -739,7 +740,7 @@ export class Router {
       ...((useOnOnly && !levelsWait) || (levelsLeftOut && !decision.choice)
         ? { useOnOnly: true as const }
         : {}),
-      ...(levelsWait && !decision.choice ? { levelsWait: true as const } : {}),
+      ...(levelsWait && !decision.choice && !spent ? { levelsWait: true as const } : {}),
       ...(runtimeModel ? { runtimeModel } : {}),
       ...(emptied && !runtimeModel ? { ownLevels: true as const } : {}),
       ...(spent ? { spent } : {}),

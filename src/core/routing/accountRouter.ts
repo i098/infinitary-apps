@@ -387,15 +387,21 @@ export class AccountSelector {
       );
       return candidate?.accountId;
     }
-    // No account the project may use has room: the model is ranked by the
-    // allowed one with the most, so it reads as spent and the task waits.
-    // Undefined would rank it by the provider's whole reading, a left-out
-    // account's room among it.
-    const all = this.options.pool.list(piProviderId);
-    if (all.every((account) => this.allows(account.id, project))) return undefined;
-    return this.candidatesFor(piProviderId, model, placed, project)
-      .filter((row) => row.enabled && !passing?.includes(row.accountId))
-      .sort(compareRunOutRoom)[0]?.accountId;
+    // No account the project may use has room: the model is ranked by the one
+    // only a spent allowance keeps from it, else the allowed one with the most,
+    // so it reads as spent and the task waits. Undefined would rank it by the
+    // provider's whole reading, with the room of an account that cannot take it.
+    const all = this.options.pool
+      .list(piProviderId)
+      .filter((account) => !passing?.includes(account.id));
+    const serving = this.candidatesFor(piProviderId, model, placed, project).filter(
+      (row) => row.enabled && !passing?.includes(row.accountId),
+    );
+    const spent = serving.filter((row) => this.servingButSpent(row.accountId));
+    if (spent.length === all.length) return undefined;
+    if (spent.length === 0 && all.every((account) => this.allows(account.id, project)))
+      return undefined;
+    return (spent.length > 0 ? spent : serving).sort(compareRunOutRoom)[0]?.accountId;
   }
 
   /**

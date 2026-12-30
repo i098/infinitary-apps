@@ -28,6 +28,8 @@ export type SpentReading = {
    * each with the level they placed it at, or null for Not in use.
    */
   local?: Record<string, Slot | null>;
+  /** The person took Opus and Haiku out of every level, so with no `local` model placed the levels hold nothing. */
+  emptyLevels?: boolean;
   /** Set by the router over `local`: the person moves one of those models to this level. */
   place?: (id: string, level: Slot | null) => void;
 };
@@ -40,11 +42,14 @@ export type SpentReading = {
  */
 export function spentClaudeRouter(db: AppDatabase, reading: SpentReading) {
   const more = () => reading.more ?? [];
-  const slots = (): Record<string, string[]> => ({
-    [`${opus.provider}/${opus.id}`]: ["high", "medium"],
-    [`${haiku.provider}/${haiku.id}`]: ["low"],
-    ...Object.fromEntries(more().map((model) => [`${haiku.provider}/${model.id}`, ["low"]])),
-  });
+  const slots = (): Record<string, string[]> =>
+    reading.emptyLevels
+      ? {}
+      : {
+          [`${opus.provider}/${opus.id}`]: ["high", "medium"],
+          [`${haiku.provider}/${haiku.id}`]: ["low"],
+          ...Object.fromEntries(more().map((model) => [`${haiku.provider}/${model.id}`, ["low"]])),
+        };
   const slotsOf = (model: { provider: string; id: string }) =>
     slots()[`${model.provider}/${model.id}`] ?? [];
   const local = Object.keys(reading.local ?? {}).map((id) => ({ provider: LOCAL, id }));
