@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "crew-group-work",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Large crews move more smoothly when grouped by project",
+      "noPicture": "The crew looks the same in a still picture.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

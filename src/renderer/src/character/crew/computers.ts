@@ -85,6 +85,7 @@ export type ComputerCluster = {
   /** The cluster's outer orbit as painted, px. */
   radius: number;
 };
+type Groups = Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">>;
 /** Where a cluster is headed, and its springs that carry it there. */
 type Seat = { x: Spring; y: Spring; radius: number };
 type LocalOrbit = {
@@ -134,7 +135,10 @@ export class ComputerOrbits extends CrewOrbit {
     this.clock = now;
   }
   get multiple(): boolean {
-    return this.computers().length > 1 && this.present().every((id) => this.placement.has(id));
+    return this.hasMultiple(this.computers());
+  }
+  private hasMultiple(groups: Groups): boolean {
+    return groups.length > 1 && this.present().every((id) => this.placement.has(id));
   }
   /** Whether the crew sit by project now: chosen, and the board names its projects. */
   get byProject(): boolean {
@@ -309,22 +313,27 @@ export class ComputerOrbits extends CrewOrbit {
    */
   private regroup(): void {
     const ids = this.present();
-    this.rosterKey = ids.join();
     this.plan = this.planFor(ids);
     for (const id of ids) this.relocate(id);
+    this.rosterKey = this.present().join();
     this.routeDependencies();
     this.routePrograms(this.clock);
     this.pageIndex = Math.min(this.pageIndex, this.pages - 1);
     this.bump();
   }
   /** The groups on the stage, the first mate's first: by computer, or by project (`groupOf`). */
-  private computers(): Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">> {
+  private computers(crewed = new Map<string, number>()): Groups {
+    let seated = false;
+    for (const id of this.present()) {
+      const group = this.groupOf(id);
+      crewed.set(group, (crewed.get(group) ?? 0) + 1);
+      if (this.plan && group === HOME_COMPUTER && this.grouping?.projectOf(id) === this.plan.middle)
+        seated = true;
+    }
     if (this.plan) {
       // A computer keeps its group while it holds crew: away ones, and ones
       // whose project the board does not name yet.
-      const held = this.machines().filter((computer) =>
-        this.present().some((id) => this.groupOf(id) === computer.id),
-      );
+      const held = this.machines().filter((computer) => crewed.has(computer.id));
       // A project group whose last crewmate is leaving stays listed, so its
       // orbit keeps stepping until the fall home's cue reaches the first mate.
       const listed = new Set(this.plan.groups.map((group) => group.id));
@@ -338,10 +347,6 @@ export class ComputerOrbits extends CrewOrbit {
       // the name of the middle project sitting there, or none (the captain's
       // answer on the review of INF-6955's build); with no grouping it has no
       // middle project, so no name.
-      const projectOf = this.grouping?.projectOf;
-      const seated = this.present().some(
-        (id) => this.groupOf(id) === HOME_COMPUTER && projectOf?.(id) === this.plan?.middle,
-      );
       const middle = seated
         ? this.grouping?.projects.find((project) => project.id === this.plan?.middle)
         : undefined;
@@ -354,7 +359,7 @@ export class ComputerOrbits extends CrewOrbit {
     return [{ id: HOME_COMPUTER, name: this.homeName, reachable: true }, ...this.machines()];
   }
   /** The other computers, in pairing order, and any removed one whose crew are still here. */
-  private machines(): Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">> {
+  private machines(): Groups {
     const list = this.devices
       .filter((d) => deviceRunsWork(d.kind) && !d.onThisMac)
       .slice()
@@ -378,8 +383,8 @@ export class ComputerOrbits extends CrewOrbit {
     return list;
   }
   /** The other groups on this page, in order. */
-  private pagePeers(): Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">> {
-    return this.computers().slice(1 + this.pageIndex * 5, 1 + (this.pageIndex + 1) * 5);
+  private pagePeers(groups: Groups): Groups {
+    return groups.slice(1 + this.pageIndex * 5, 1 + (this.pageIndex + 1) * 5);
   }
   /**
    * Where each crewed computer on the page is headed: the wings. The first
@@ -388,16 +393,11 @@ export class ComputerOrbits extends CrewOrbit {
    * seat clears the home formation's edge by the gap, and a wing's seats
    * stand as far out as its widest cluster needs.
    */
-  private targets(): Map<string, { x: number; y: number; radius: number }> {
-    const crewed = new Map<string, number>();
-    for (const id of this.present()) {
-      const computer = this.groupOf(id);
-      crewed.set(computer, (crewed.get(computer) ?? 0) + 1);
-    }
+  private targets(peers: Groups, crewed: Map<string, number>) {
     const homeEdge = formationRadius(crewed.get(HOME_COMPUTER) ?? 0) + CLUSTER_LAYOUT.glyphPx;
     const radiusOf = (id: string) =>
       formationRadius(crewed.get(id) ?? 0) * CLUSTER_LAYOUT.sizeShare;
-    const seated = this.pagePeers().filter((peer) => (crewed.get(peer.id) ?? 0) > 0);
+    const seated = peers.filter((peer) => (crewed.get(peer.id) ?? 0) > 0);
     const targets = new Map<string, { x: number; y: number; radius: number }>();
     const wing = (list: typeof seated, side: 1 | -1) => {
       if (list.length === 0) return;
@@ -426,8 +426,13 @@ export class ComputerOrbits extends CrewOrbit {
    * The seats as they stand: each glides to its target on a spring when the
    * formations around it grow or shrink, and a new one appears in place.
    */
-  private settleSeats(dt: number, settled: boolean): void {
-    const targets = this.targets();
+  private settleSeats(
+    dt: number,
+    settled: boolean,
+    peers: Groups,
+    crewed: Map<string, number>,
+  ): void {
+    const targets = this.targets(peers, crewed);
     for (const id of this.seats.keys()) if (!targets.has(id)) this.seats.delete(id);
     for (const [id, target] of targets) {
       let seat = this.seats.get(id);
@@ -454,9 +459,17 @@ export class ComputerOrbits extends CrewOrbit {
     }
   }
   clusters(): ComputerCluster[] {
-    if (!this.multiple) return [];
-    if (this.seats.size === 0) this.settleSeats(0, false);
-    const [home, ...peers] = this.computers();
+    return this.frameGroups(0, false, this.seats.size === 0).clusters;
+  }
+  private frameGroups(dt: number, settled: boolean, move = true) {
+    const crewed = new Map<string, number>();
+    const groups = this.computers(crewed);
+    const page = this.pagePeers(groups);
+    const multiple = this.hasMultiple(groups);
+    if (move) this.settleSeats(dt, settled, page, crewed);
+    return { groups, page, clusters: multiple ? this.placedClusters(groups) : [] };
+  }
+  private placedClusters([home, ...peers]: Groups): ComputerCluster[] {
     const out: ComputerCluster[] = [];
     if (home) {
       const radius = formationRadius(super.present().length);
@@ -743,17 +756,16 @@ export class ComputerOrbits extends CrewOrbit {
     if (this.grouping?.grouping === "project" && this.present().join() !== this.rosterKey)
       this.regroup();
     const legacy = super.update(now, settled, rush, warp, supernova, meteors);
-    this.settleSeats(dt, settled);
-    const clusters = this.clusters();
+    const { groups, page, clusters } = this.frameGroups(dt, settled);
     this.positions = new Map(clusters.map((c) => [c.id, c]));
     const frames: OrbitFrame[] = [
       { ...legacy, crew: legacy.crew.map((c) => ({ ...c, computerId: HOME_COMPUTER })) },
     ];
     // Read before the orbits step: a project group's last fall home landing
     // in this step takes the group off the stage, and its cue must still go.
-    const cueing = this.multiple;
-    const peers = new Set(this.pagePeers().map((peer) => peer.id));
-    for (const computer of this.computers()) {
+    const cueing = clusters.length > 0;
+    const peers = new Set(page.map((peer) => peer.id));
+    for (const computer of groups) {
       if (computer.id === HOME_COMPUTER) continue;
       const local = this.local(computer.id);
       const count = local.model.present().length;
@@ -819,7 +831,7 @@ export class ComputerOrbits extends CrewOrbit {
       // the last crewmate's fall home, which leaves its computer unseated.
       const cues = local.model.takeCues();
       if (cueing && peers.has(computer.id) && computer.reachable) this.clusterCues.push(...cues);
-      if (!this.multiple || !visible) continue;
+      if (!visible) continue;
       // Unknown activity is never guessed from old heat. Keep last-known
       // position and spin; no packets or review motion on an unreachable Mac.
       frame = {
@@ -860,7 +872,10 @@ export class ComputerOrbits extends CrewOrbit {
       };
       frames.push(frame);
     }
-    if (!this.multiple) {
+    if (
+      !cueing ||
+      (this.plan && !this.plan.groups.length && clusters.length === 1 && !this.multiple)
+    ) {
       if (!cueing) this.clusterCues = [];
       return legacy;
     }

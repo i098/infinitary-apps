@@ -193,6 +193,22 @@ const drawnIn = (frame: OrbitFrame, id: string) => {
 const clusterOf = (model: ComputerOrbits, id: string) => drawnIn(model.update(0, true), id);
 
 describe("the stage grouped by project", () => {
+  it("#3492: looks up each crew member once per frame across project groups", () => {
+    const ids = ["web-home", "web-studio", "shop-home", "shop-studio"];
+    const model = stage(ids);
+    const groupOf = model.groupOf.bind(model);
+    let lookups = 0;
+    model.groupOf = (id) => {
+      lookups++;
+      return groupOf(id);
+    };
+    for (const now of [0, 16]) {
+      lookups = 0;
+      expect(model.update(now).crew).toHaveLength(ids.length);
+      expect(lookups).toBe(ids.length);
+    }
+  });
+
   it("draws one project's crew from two computers in one group named for the project", () => {
     const model = stage(["web-home", "web-studio", "shop-home"]);
     expect(clusterOf(model, "web-home")).toBe("project:website");
