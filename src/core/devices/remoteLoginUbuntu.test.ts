@@ -12,6 +12,7 @@ import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { deviceLabel } from "@shared/devices";
+import { ROOT_UPDATER } from "@shared/passwordFreeUpdates";
 import {
   LOCAL_YES_NO_RUN,
   LOCAL_YES_REFUSED,
@@ -643,27 +644,34 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     ["a password is required", { asks: "password" }],
     ["I'm sorry builder. I'm afraid I can't do that", { refusal: "cannot-install" }],
   ])(
-    "hands an update over before it says or asks anything when sudo says %s",
+    "hands an update over before it says or asks anything only while its account may run the updater, when sudo says %s",
     async (words, otherwise) => {
       const worker = await joinedWorker("hand-over");
       const { at, grant, record, there, refusedSince, cuts } = worker;
       const confirmed = await worker.confirm();
-      writeFileSync(there.sudo, `#!/bin/sh\necho ${shellWord(`sudo: ${words}`)} >&2\nexit 1\n`);
+      const sudoAllows = (command: string) =>
+        writeFileSync(
+          there.sudo,
+          `#!/bin/sh\n[ "$*" = ${shellWord(command)} ] && exit 0\necho ${shellWord(`sudo: ${words}`)} >&2\nexit 1\n`,
+        );
+      sudoAllows(`-n -k ${ROOT_UPDATER} check`);
       const heard = at.said.length;
       const ended = cuts.length;
       const handedOver = new Error("Its own updater takes it.");
-      const handOver = () => {
+      const handOver = vi.fn(() => {
         throw handedOver;
-      };
+      });
       await expect(at.remote.update(grant.deviceId, { ...confirmed, handOver })).rejects.toBe(
         handedOver,
       );
       expect(refusedSince(heard)).toEqual([]);
       expect(cuts.length).toBe(ended);
+      sudoAllows("");
       const kept = await at.remote
-        .update(grant.deviceId, { ...confirmed, handOver: () => {} })
+        .update(grant.deviceId, { ...confirmed, handOver })
         .catch((error: unknown) => error);
       expect(kept).toMatchObject(otherwise);
+      expect(handOver).toHaveBeenCalledOnce();
       expect(cuts.length).toBe(ended + 1);
       expect(worker.pause).not.toHaveBeenCalled();
       expect(readdirSync(record)).not.toContain("installed.deb");

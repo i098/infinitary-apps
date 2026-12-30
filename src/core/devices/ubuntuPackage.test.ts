@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { ROOT_UPDATER } from "@shared/passwordFreeUpdates";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
@@ -474,18 +475,20 @@ describe("root's step that receives the package", () => {
 // with no terminal on Ubuntu 26.04.1: sudo-rs refuses an account it lets run nothing before it
 // asks, while classic sudo asks every account first.
 describe("the look's reading of sudo", () => {
-  /** The look's sudo line where `sudo -n true` says `said` and fails. */
-  function lookWhereSudoSays(said: string): string | undefined {
+  /** The look's lines on sudo where it says `said` and fails, but for the one command it `allows`. */
+  function lookWhereSudoSays(said: string, allows = ""): string[] {
     const bin = scratchDir("infinitary-look-sudo-");
-    writeFileSync(join(bin, "sudo"), `#!/bin/sh\necho ${shellWord(said)} >&2\nexit 1\n`, {
-      mode: 0o755,
-    });
+    writeFileSync(
+      join(bin, "sudo"),
+      `#!/bin/sh\n[ "$*" = ${shellWord(allows)} ] && exit 0\necho ${shellWord(said)} >&2\nexit 1\n`,
+      { mode: 0o755 },
+    );
     const ran = spawnSync("/bin/sh", ["-c", UBUNTU_PROBE_LINES.join("\n")], {
       env: { ...hostEnv(), PATH: `${bin}:/usr/bin:/bin` },
       encoding: "utf8",
     });
     expect(ran.status, ran.stderr).toBe(0);
-    return ran.stdout.split("\n").find((line) => line.startsWith("infinitary:sudo="));
+    return ran.stdout.split("\n").filter((line) => /^infinitary:(sudo|updater)=/.test(line));
   }
 
   it.each([
@@ -501,6 +504,10 @@ describe("the look's reading of sudo", () => {
     ],
     ["sudo 1.9.17p2 to any account", "sudo: a password is required", "infinitary:sudo=password"],
   ] as const)("reads what %s says", (_, said, line) => {
-    expect(lookWhereSudoSays(said)).toBe(line);
+    expect(lookWhereSudoSays(said)).toEqual([line]);
+    expect(lookWhereSudoSays(said, `-n -k ${ROOT_UPDATER} check`)).toEqual([
+      line,
+      "infinitary:updater=free",
+    ]);
   });
 });

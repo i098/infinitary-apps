@@ -216,6 +216,7 @@ export type Look = {
   pkg?: string;
   /** Whether that account may install software. */
   sudo?: SudoRight;
+  mayRunUpdater?: boolean;
   user?: string;
   uid?: number;
   name?: string;
@@ -1350,6 +1351,7 @@ export class RemoteLogin {
       ...tokenField("release", said.get("release"), /^[0-9.]{1,16}$/),
       ...(pkgField(said.get("pkg")) ? { pkg: pkgField(said.get("pkg")) } : { pkg: "" }),
       ...sudoField(said.get("sudo")),
+      ...(said.get("updater") === "free" ? { mayRunUpdater: true } : {}),
       ...(said.get("user") ? { user: said.get("user") } : {}),
       ...(Number.isInteger(uid) ? { uid } : {}),
       ...(name ? { name } : {}),

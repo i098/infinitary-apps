@@ -1,4 +1,5 @@
 import type { Writable } from "node:stream";
+import { ROOT_UPDATER } from "@shared/passwordFreeUpdates";
 import { LINGER_OFF_LINE, rootInstallScript, STAGE_KEPT_LINE } from "../update/rootInstall";
 
 /**
@@ -106,7 +107,8 @@ export function ubuntuInstallNeed(
 /**
  * Look lines for every Linux computer: the distro and release, the installed
  * `infinitary` deb version, and whether this account may install
- * software. Each line is one shell line, so the look can indent it.
+ * software, or run only the package's own updater. Each line is one shell
+ * line, so the look can indent it.
  */
 export const UBUNTU_PROBE_LINES: readonly string[] = [
   "if [ -r /etc/os-release ]; then",
@@ -127,6 +129,7 @@ export const UBUNTU_PROBE_LINES: readonly string[] = [
   `    ${SUDO_ASKS_PASSWORD_CASE}) printf 'infinitary:sudo=password\\n' ;;`,
   "    *) printf 'infinitary:sudo=no\\n' ;;",
   "  esac",
+  `  if sudo -n -k ${ROOT_UPDATER} check >/dev/null 2>&1; then printf 'infinitary:updater=free\\n'; fi`,
   "fi",
 ];
 

@@ -108,7 +108,7 @@ type UbuntuUpdateStep = UbuntuStep & {
 };
 
 /** What the look found there that the install reads. */
-type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string };
+type UbuntuLook = { user?: string; sudo?: SudoRight; mayRunUpdater?: boolean; pkg?: string };
 
 /**
  * An Ubuntu package that matches this computer's version there: `ready`, or
@@ -417,9 +417,9 @@ export class RemoteLoginUbuntu {
     address = device.remoteLogin ?? "",
     verifyReturn = false,
   ): Promise<DeviceView | RemoteLoginPasswordQuestion> {
-    const need = ubuntuInstallNeed(look, this.host.options.version ?? "");
-    if (!verifyReturn && need === "ready") return step.refuse("current");
-    if (need === "refused" || (need === "ask" && !options.password)) options.handOver?.();
+    if (!verifyReturn && ubuntuInstallNeed(look, this.host.options.version ?? "") === "ready")
+      return step.refuse("current");
+    if (look.mayRunUpdater && !options.password) options.handOver?.();
     const secret = options.password ? Buffer.from(options.password, "utf8") : null;
     // The person there is asked for a yes to this update, where its own policy
     // asks for one, and its crew's work is saved, each once: past the password
