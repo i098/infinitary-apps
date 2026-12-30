@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "run-stop-limit-after-update",
+      "kind": "fix",
+      "area": "updates",
+      "title": "The new version starts even when the old one is slow to stop",
+      "body": "After an update, an Infinitary that runs in the background with no window now ends within about a minute, even when one part of its stop hangs. Before, it could go on in the old version until you restarted it yourself.",
+      "noPicture": "Nothing on the screen changes; only the background program ends in time.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

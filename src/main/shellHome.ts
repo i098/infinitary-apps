@@ -2,6 +2,7 @@ import type { FirstMates } from "@core/devices/firstMates";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { endEveryContainer } from "@core/environments/computerEnvironments";
 import { workFromWindow } from "@core/helper/fromWindow";
+import { stopStep } from "@core/helper/stopLimit";
 import { takeStopsLeftHere } from "@core/homeMove/leavingStops";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
 import { HOME_MOVING, setAsideRecord, WAY_BACK_KEY } from "@core/homeMove/record";
@@ -276,13 +277,13 @@ export async function closeHome(mode: {
   core: { dispose: () => Promise<void> };
 }): Promise<void> {
   let failed: { error: unknown } | undefined;
-  for (const step of [
-    () => mode.connection.close(),
-    () => mode.stopSsh(),
-    () => mode.core.dispose(),
-  ]) {
+  for (const [name, step] of [
+    ["connection", () => mode.connection.close()],
+    ["ssh", () => mode.stopSsh()],
+    ["core", () => mode.core.dispose()],
+  ] as const) {
     try {
-      await step();
+      await stopStep(name, step);
     } catch (error) {
       failed ??= { error };
     }

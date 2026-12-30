@@ -1,4 +1,13 @@
-import { chmodSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { RUN_FORCE_DIR } from "../../src/core/helper/runForce";
@@ -146,6 +155,30 @@ test("on Linux, a run started in a desktop session on a data folder it may not w
   }
 });
 
+function makeJournalWriteHang(userDataDir: string): void {
+  const load = join(userDataDir, "load");
+  mkdirSync(load, { recursive: true });
+  const unreadableHoldsMakeTheCoreWriteToItsJournal = "not json";
+  writeFileSync(join(load, "holds.json"), unreadableHoldsMakeTheCoreWriteToItsJournal);
+  execFileSync("mkfifo", [join(load, "journal.jsonl")]);
+}
+
+async function runWithReplacedProgram(userDataDir: string, env: Record<string, string> = {}) {
+  const program = join(scratchDir("infinitary-run-command-program-"), "Infinitary");
+  writeFileSync(program, "this version\n");
+  const ran = run(
+    await runEnv(userDataDir, {
+      INFINITARY_RUN_PROGRAM: program,
+      INFINITARY_RUN_PROGRAM_EVERY_MS: "200",
+      ...env,
+    }),
+  );
+  await ran.started();
+  writeFileSync(`${program}.new`, "the new version\n");
+  renameSync(`${program}.new`, program);
+  return ran;
+}
+
 /**
  * INF-1228's plan: "Both accounts run the one app in Applications. After you
  * update it, the command must exit so its starter runs the new version".
@@ -153,20 +186,29 @@ test("on Linux, a run started in a desktop session on a data folder it may not w
  * replaces the app's.
  */
 test("once the installed app is replaced, the run stops and ends for its starter to start the new version", async () => {
-  const userDataDir = scratchDir("infinitary-run-command-");
-  const program = join(scratchDir("infinitary-run-command-program-"), "Infinitary");
-  writeFileSync(program, "this version\n");
-  const ran = run(
-    await runEnv(userDataDir, {
-      INFINITARY_RUN_PROGRAM: program,
-      INFINITARY_RUN_PROGRAM_EVERY_MS: "200",
-    }),
-  );
-  await ran.started();
-  writeFileSync(`${program}.new`, "the new version\n");
-  renameSync(`${program}.new`, program);
+  const ran = await runWithReplacedProgram(scratchDir("infinitary-run-command-"));
   expect(await ran.exited, ran.error()).toBe(RUN_UPDATED_EXIT);
   expect(ran.lines()).toEqual([RUN_WORDS.started, ...RUN_WORDS.updated, RUN_WORDS.stopped]);
+  expect(ran.error()).not.toContain("Still going:");
+});
+
+test("a run whose stop hangs still ends for its starter to start the new version, naming what hung", async () => {
+  test.skip(process.platform === "win32", "Windows has no FIFO to hold a write");
+  const userDataDir = scratchDir("infinitary-run-command-");
+  makeJournalWriteHang(userDataDir);
+  const ran = await runWithReplacedProgram(userDataDir, { INFINITARY_RUN_STOP_LIMIT_MS: "5000" });
+  expect(await ran.exited, ran.error()).toBe(RUN_UPDATED_EXIT);
+  const limit = expect.stringMatching(
+    /^The stop took longer than 5 s, .* Still going: .*lineWritten/,
+  );
+  const lastStop = JSON.parse(readFileSync(join(userDataDir, RUN_LAST_STOP), "utf8")) as RunStop;
+  expect(lastStop).toMatchObject({
+    reason: "updated",
+    exitCode: RUN_UPDATED_EXIT,
+    lines: [...RUN_WORDS.updated, limit],
+  });
+  expect(ran.error()).toContain(`[infinitary] ${lastStop.lines.at(-1)}\n`);
+  expect(existsSync(join(userDataDir, RUN_MARKER))).toBe(false);
 });
 
 /**

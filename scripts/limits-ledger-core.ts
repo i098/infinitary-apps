@@ -632,6 +632,9 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     MAX_GIF_DEMO_BYTES: physical("refused in words naming 8 MB; shorten it or make it smaller"),
     MAX_CODES: outside("none needed: the GIF format's own bound"),
   },
+  "src/core/helper/stopLimit.ts": {
+    STOP_LIMIT_MS: physical("the run ends with 75 and names what still went on; its starter starts it again"),
+  },
   "src/core/helper/unaskedStop.ts": {
     // The approved plan for unasked stops: "the third within an hour stays stopped".
     UNASKED_STOP_LIMIT: {

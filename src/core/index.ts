@@ -9,6 +9,7 @@ import { type CoreDispatch, createCoreDispatcher } from "./dispatcher";
 import { asMade, onceOnDisk } from "./dispatcher/onceOnDisk";
 import { CoreEventBus } from "./events";
 import { unstepped } from "./freeze/passSteps";
+import { stopStep } from "./helper/stopLimit";
 import { bringKeptAside, repairHandedOver } from "./homeMove/handOverRepair";
 import {
   JoinHeldError,
@@ -549,7 +550,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       customApiFile.close();
       // A custom connection's catalog fetch stops, so no late write puts its store back.
       const catalog = services.vault.closeCustomCatalog();
-      return Promise.all([
+      const parts = {
         firstmate,
         crew,
         placedCopies,
@@ -561,9 +562,12 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
         panels,
         lineWritten,
         freezeStopped,
-      ])
-        .then(() => services.placed.answersWritten())
-        .then(() => services.stopGitRoute());
+      };
+      return Promise.all(
+        Object.entries<unknown>(parts).map(([name, part]) => stopStep(name, () => part)),
+      )
+        .then(() => stopStep("answersWritten", () => services.placed.answersWritten()))
+        .then(() => stopStep("gitRoute", () => services.stopGitRoute()));
     },
   };
 }

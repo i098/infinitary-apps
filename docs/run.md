@@ -295,7 +295,9 @@ Once a minute the run reads which file the installed program is - its device, in
 On an installed Mac app the file it started from is the one macOS says it runs (`runningProgram`, `src/main/installedCopy.ts`), so a command started while an update moved the old app away ends too.
 The program is the app's executable, or the AppImage file its runtime names (`APPIMAGE`).
 A program that cannot be read, as while an update moves the app into place, is read again a minute later.
-A development run may stand in the program with `INFINITARY_RUN_PROGRAM` and how often it is read with `INFINITARY_RUN_PROGRAM_EVERY_MS`; an installed app reads neither.
+A development run may stand in the program with `INFINITARY_RUN_PROGRAM`,
+how often it is read with `INFINITARY_RUN_PROGRAM_EVERY_MS` and the limit on its stop with `INFINITARY_RUN_STOP_LIMIT_MS`;
+an installed app reads none of them.
 
 An update the command's own first mate installs ends the same way (INF-3660's plan, the captain's answer update=window-installs): its updater saves the crew's work, replaces the program, and where the app with its window would start itself again, the command says the same two lines and exits 75, for whatever started it to start the new version (`endUpdated`, `src/main/runLife.ts`).
 A run a Mac's agent started does not leave that next start to `KeepAlive`, which launchd may hold in its on-demand-only mode: once its crew stopped it asks launchd to start its own job again with `kickstart -k`, which ends it with a stop signal and starts the job anew (`restartOwnJob`, `src/core/helper/runAgent.ts`).
@@ -304,6 +306,32 @@ On Windows the installer runs only once the command has ended, and opens the new
 On a Mac whose installed app updates itself, only a program in the person's own session can replace the copy, so the window opened beside the command installs it while the command holds the crew's saved work, and the command ends with 75 once the window says the copy is replaced (`docs/alpha.md`, "Saving work before an update").
 A window that started the command lets its agent go then, so the agent does not start the old copy again before the installer replaces it, and the new copy's window starts the command.
 A deb or an rpm asks the system for a password to install, which a command with no screen cannot answer, unless the person gave the one yes that lets the package's own updater run with no password (`docs/linux-packages.md`, "Updates with no password"): then an Update from a window controlling it installs with nothing asked there, and the run ends with 75 as above.
+
+### A stop that hangs
+
+The stop of a run that ends to start again, after an update or a restart of its first mate, has one limit of 60 seconds over all its parts (`limitStop`, `src/core/helper/stopLimit.ts`).
+Each part waits for the one before it,
+so without the limit one that never settles,
+such as a wait for another computer or a write that never returns,
+keeps the old version running and the new one from starting.
+Sixty seconds is three times what systemd and launchd give a stop they ask for, so it cuts no stop that they let finish.
+
+Once the limit is over, the run writes one line to its error output, keeps that line with its last stop, which `<app> status` shows, and exits 75:
+
+```text
+[infinitary] The stop took longer than 60 s, so the run ends now with code 75. Still going: core, lineWritten.
+```
+
+The names are the ones the code gives the parts `stopStep` runs:
+`homing` and `switching` (a start or a switch between first mates still going on), `connection`, `ssh`, `core` and each part the core waits for, such as `lineWritten`, the journal of heavy runs.
+The limit runs on a thread of its own and ends the process with the system's `_exit`,
+so neither a main thread that never yields nor a file write that never returns holds it up (a write the system itself cannot interrupt, as on a failed disk, holds every end of a process);
+a main thread that does not record the last stop within 5 seconds is not waited for.
+On Windows, where that call is not there, it ends the process by force.
+The library that makes the call (koffi) loads only once the limit is over, since a thread that ends while it loads aborts the whole process.
+Once every part has ended, the limit has too, and the app's own exit follows.
+
+A stop that someone asked for has no limit of its own: systemd and launchd end one after 20 seconds, and a person in a terminal can end it.
 
 ## The window starts it
 
@@ -832,7 +860,15 @@ Moving an existing record to another account is planned separately (question 7).
 
 ## Tests
 
-`tests/e2e/run-command.spec.ts` starts the built app as `<app> run` in the hermetic environment `launchApp` uses (`hermeticEnv`, `tests/e2e/launch.ts`), with no display on Linux: it runs and stops cleanly, a second run refuses, a replaced program ends it with 75, a word after `run` exits 2, and on Linux a run started in a desktop session on a data folder it may not write ends with that error and 1.
+`tests/e2e/run-command.spec.ts` starts the built app as `<app> run` in the hermetic environment `launchApp` uses (`hermeticEnv`,
+`tests/e2e/launch.ts`),
+with no display on Linux:
+it runs and stops cleanly,
+a second run refuses,
+a replaced program ends it with 75,
+also when a write in its stop never returns,
+a word after `run` exits 2,
+and on Linux a run started in a desktop session on a data folder it may not write ends with that error and 1.
 Every journey starts a command through `tests/e2e/commandRun.ts`, and `hermeticEnv` names a start entry that is not there, so no journey reads this computer's own.
 With a settings file and the system folders as its path, a run never asks a stand-in login shell that the same run without one asks, and notes the file's folders; a misspelled setting ends it with 78 and keeps why as its last stop.
 A run its own agent started ends saved data from a newer version, or a misspelled setting, with 0 on a Mac and 65 or 78 elsewhere, keeping that code and why as its last stop; `src/core/helper/background.test.ts` holds that code under each service manager (`agentRunExit`).
@@ -853,7 +889,20 @@ The journeys freeze a run only once its note says a force stop can end it, and c
 The stand-in signals, reads and stops a run only through the supervisor that started it, naming the run by its place in the record of runs and only while it is still that run; a stop is said done only once that supervisor exited, an ask with no answer is taken back, and a journey whose supervisors did not all stop, or one of whose runs its supervisor never saw exit, fails, after its other cleanup and keeping the stand-in's records.
 Its last test starts a crewmate whose step stays open, quits the window and opens it again: the step is still open, the task is still running on the same command, and the window's browser profile folder is its own, held by a different process from the command's.
 `tests/e2e/leave-beside-run.spec.ts` opens the window beside the command it starts against the same stand-in, with a card in its record, joins another app's first mate, which stops the command, and leaves it: the app asks to start again as it was first started, and that launch starts the command again and shows the card.
-`src/core/helper/runAgent.test.ts` holds the agent's file, the Linux service and the Windows task against stand-ins: where each lives, Start at login moving it, a refused start, letting it go, keeping the settings file and log of the agent `start-at-boot` wrote, and which program each recovery button ends and which survives; `src/core/helper/runForce.test.ts` holds a stuck run ending itself at a stop that names it, beside a bystander, and a program under its number that knows another start keeping going.
+`src/core/helper/runAgent.test.ts` holds the agent's file,
+the Linux service and the Windows task against stand-ins:
+where each lives,
+Start at login moving it,
+a refused start,
+letting it go,
+keeping the settings file and log of the agent `start-at-boot` wrote,
+and which program each recovery button ends and which survives;
+`src/core/helper/runForce.test.ts` holds a stuck run ending itself at a stop that names it,
+beside a bystander,
+and a program under its number that knows another start keeping going;
+`src/core/helper/stopLimit.test.ts` holds a real process ending at the limit on its stop,
+by a write that never returns and by a main thread that never yields,
+and one whose stop finished in time ending as it would.
 `src/core/helper/windowsTask.test.ts` holds the Windows task's file and its command line, what is asked of `schtasks`, and the stop asked through `run-stop.json` and `run-stop-for.json`.
 `tests/e2e/latency.check.spec.ts` prints, on a perf run on a Mac, memory across both programs and the time a request, an answer, a key and a fast-typing burst take to reach the screen, against the window running its first mate itself (`docs/testing.md`, "The latency check").
 `tests/e2e/panels-every-window.spec.ts` holds the panels in that window and in one on another computer: a panel drawn from the first mate's built files, an action answered there, and a panel built again while the window is open.

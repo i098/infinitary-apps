@@ -9,6 +9,7 @@ import {
 } from "@core/dispatcher/dictationHandlers";
 import { asMade } from "@core/dispatcher/onceOnDisk";
 import { homeDialOptions } from "@core/helper/route";
+import { stopStep } from "@core/helper/stopLimit";
 import { setUpWork } from "@core/helper/workSetup";
 import type { HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
@@ -1062,8 +1063,8 @@ export class Shell {
   async dispose(): Promise<void> {
     this.stopPolicy?.();
     // A start still going on finishes first, so its first mate is stopped too.
-    await this.home.homing;
-    await this.switching;
+    await stopStep("homing", () => this.home.homing);
+    await stopStep("switching", () => this.switching);
     const mode = this.mode;
     this.mode = null;
     this.attendance?.stop();
