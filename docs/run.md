@@ -323,7 +323,13 @@ Once the limit is over, the run writes one line to its error output and exits 75
 ```
 
 The names are the ones the code gives the parts `stopStep` runs:
-`output` (the run's own lines), `homing` and `switching` (a start or a switch between first mates still going on), `connection`, `ssh`, `core` and each part the core waits for, such as `lineWritten`, the journal of heavy runs.
+`output` (the run's own lines),
+`homing` and `switching` (a start or a switch between first mates still going on),
+`connection`,
+`ssh`,
+`core` and each part the core waits for,
+such as `lineWritten`,
+the journal of heavy runs.
 `exit` stands for the app's own exit, once every part has ended.
 Electron's exit waits for file work the parts gave up on and for each thread, one that reads a mount that stopped answering included,
 so the limit covers it too.
@@ -336,7 +342,8 @@ Two things keep the limit, neither on the main thread, which may never yield:
   It needs no thread of Node's, so it still ends a run whose exit has stopped its threads; the line may be missing then.
 
 Each ends the process with `_exit` and code 75, so either one alone keeps the limit and the code.
-Without the timer, which the system may refuse, an exit that hangs once the threads are stopped has no limit.
+The system may refuse the timer, and Node's exit stops the thread.
+The run then ends with `_exit` and code 75 as soon as its parts have ended, and waits for no file work.
 
 The run also adds to its last stop, which `<app> status` shows, that stopping took too long (`RUN_WORDS.stopLimit`), where it still can:
 a main thread that never yields saves nothing,

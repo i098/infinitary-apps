@@ -110,11 +110,12 @@ function logFailure(error: unknown): void {
   process.stderr.write(`[infinitary] The stop's limit is not whole: ${(error as Error).message}\n`);
 }
 
-function orLog(work: () => void): void {
+function orLog(work: () => void, afterFailure = () => {}): void {
   try {
     work();
   } catch (error) {
     logFailure(error);
+    afterFailure();
   }
 }
 
@@ -127,7 +128,11 @@ export function limitLinuxStop(options: {
   orLog(() => {
     const system = koffi.load(SYSTEM_LIBRARY);
     const exit = system.func(SIGNATURES.exit);
-    orLog(() => startExitTimer(system, exitCode, limitMs + RECORD_MS));
+    const endWithoutWaiting = () => exit(exitCode);
+    orLog(
+      () => startExitTimer(system, exitCode, limitMs + RECORD_MS),
+      () => process.once("exit", endWithoutWaiting),
+    );
     const thread = new Worker(THREAD_SOURCE, {
       eval: true,
       workerData: {
@@ -141,7 +146,7 @@ export function limitLinuxStop(options: {
     });
     thread.on("message", () => {
       record();
-      exit(exitCode);
+      endWithoutWaiting();
     });
     thread.on("error", logFailure);
     changed = () => thread.postMessage([...going]);

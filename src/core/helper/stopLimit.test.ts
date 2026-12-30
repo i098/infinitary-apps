@@ -118,6 +118,17 @@ describe.skipIf(process.platform !== "linux")("the limit on an updated run's who
     });
   });
 
+  it("ends an exit held by such writes with the same code when the system refuses its timer", async () => {
+    const ended = await stopInItsOwnProcess({
+      stop: `appendFile(process.env.PIPE, "line");
+        await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, 200)));
+        process.exit(75);`,
+      pipe: pipesNothingAnswers(),
+      under: NO_TIMERS,
+    });
+    expect(ended.code, ended.log).toBe(75);
+  });
+
   it("goes on with the stop, still limited, when its thread does not start", async () => {
     const ended = await stopInItsOwnProcess({
       before: NO_THREADS,
@@ -133,7 +144,9 @@ describe.skipIf(process.platform !== "linux")("the limit on an updated run's who
   it("leaves the end to a stop that finishes in time", async () => {
     const ended = await stopInItsOwnProcess({
       limitMs: 20_000,
-      stop: `await stopStep("core", () => new Promise((resolve) => setTimeout(resolve, 100)));
+      stop: `const { promise: laterThreadWaited, resolve } = Promise.withResolvers();
+        new Worker("setTimeout(() => {}, 500)", { eval: true }).once("exit", resolve);
+        await stopStep("core", () => laterThreadWaited);
         process.exit(0);`,
     });
     expect(ended).toEqual({ code: 0, said: "", log: "" });
