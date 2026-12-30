@@ -1,11 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import {
-  captureRefusedLine,
-  noScreenReason,
-  noWindowReason,
-} from "../../src/core/personal/captureWords";
+import { noScreenReason, noWindowReason } from "../../src/core/personal/captureWords";
+import { renderCaptureText } from "../../src/core/pi/panelTools";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedMockModelCatalog } from "./accountFixtures";
 import { endCommands, run, runEnv } from "./commandRun";
@@ -153,7 +150,7 @@ for (const { session, sessionEnv, reason } of [
         })
         .toBe(true);
 
-      const refused = captureRefusedLine(MOCK_PANEL_ID, reason);
+      const refused = renderCaptureText({ ok: false, id: MOCK_PANEL_ID, reason });
       expect(captureAnswers(provider)).toEqual([refused, refused]);
       ran.child.kill("SIGTERM");
       await ran.exited;

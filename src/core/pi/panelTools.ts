@@ -1,7 +1,6 @@
 import { Type } from "typebox";
 import { appTool } from "../axi/appToolWords";
 import type { PanelPreviewResult } from "../listings/panelPreview";
-import { captureRefusedLine } from "../personal/captureWords";
 import { mountLine } from "../personal/panelMounts";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
 import { callWithSignal, crewmateTool } from "../session/tools";
@@ -79,7 +78,7 @@ export function renderPreviewText(result: PanelPreviewResult): string {
 }
 
 export function renderCaptureText(result: PanelCaptureResult): string {
-  if (!result.ok) return captureRefusedLine(result.id, result.reason);
+  if (!result.ok) return `Could not capture "${result.id}": ${result.reason}.`;
   const files = result.images.map(
     (image) =>
       `${image.theme}: ${image.width}x${image.height}${image.path ? ` at ${image.path}` : ""}`,
