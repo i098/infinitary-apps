@@ -369,7 +369,7 @@ export class SshConnections {
       if (!how.keepUp) await cut();
       return await operation(cut);
     } finally {
-      if (cutting || !how.leaveUp?.()) await cut();
+      if (!how.leaveUp?.()) await cut();
       // The line it held, or one the operation made - a computer found again
       // that reaches this Mac over its SSH from now on.
       const after = this.lines.get(deviceId);
