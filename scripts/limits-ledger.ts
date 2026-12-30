@@ -1650,9 +1650,6 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     RESERVE_FLOOR_BYTES: record(
       "task programs past the ceiling are slowed, and stopped one at a time only if slowing fails; their crewmate is told and runs less at once",
     ),
-    MAX_LAUNCHED: physical(
-      "the oldest program's name is forgotten; a hold or stop in its task is still told, as one of its programs",
-    ),
   },
   "src/core/placed/crewMemory.ts": {
     CREW_EVENTS_MAX: physical(
