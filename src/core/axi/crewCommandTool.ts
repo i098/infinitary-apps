@@ -9,6 +9,7 @@ import {
   isGuest,
   RUNTIME_APPS,
 } from "@shared/runsIn";
+import { WAIT_COMMAND } from "@shared/waitCommand";
 import { Type } from "typebox";
 import { BROWSER_COMMAND } from "../browser/commandWords";
 import { SECRET_BRING_FLAGS, SECRETS_COMMAND } from "../secrets/commandWords";
