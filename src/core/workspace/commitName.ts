@@ -1,7 +1,14 @@
 import { forgeOf } from "@shared/forge";
 import { isForgeHostName } from "@shared/forges";
 import type { TaskShell } from "../session/session";
-import { APP_GIT_EMAIL, APP_GIT_NAME, configMatching, effectiveConfigValues, git } from "./git";
+import {
+  APP_GIT_EMAIL,
+  APP_GIT_IDENTITY,
+  APP_GIT_NAME,
+  configMatching,
+  effectiveConfigValues,
+  git,
+} from "./git";
 import { branchOfTaskFrom, TASK_MARKS } from "./taskBranches";
 import { taskCloneAt } from "./taskCloneFile";
 
@@ -61,6 +68,10 @@ async function savedCommitName(cwd: string): Promise<CommitName | null> {
  */
 export async function resolveCommitName(cwd: string): Promise<CommitName> {
   return (await savedCommitName(cwd)) ?? CREW_FALLBACK_COMMIT_NAME;
+}
+
+export async function appIdentityWhereNoneSaved(cwd: string): Promise<readonly string[]> {
+  return (await savedCommitName(cwd)) ? [] : APP_GIT_IDENTITY;
 }
 
 /**

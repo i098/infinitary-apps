@@ -1,6 +1,7 @@
 import { englishOf, type SaidPart, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { signingWindowEnv } from "../hostEnv";
+import { appIdentityWhereNoneSaved } from "./commitName";
 import { git } from "./git";
 
 /**
@@ -61,7 +62,9 @@ export class MergeSigner {
     const already = this.signed.get(key);
     if (already) return already;
     const named = parents.flatMap((sha) => ["-p", sha]);
-    const commit = await this.ask(["commit-tree", "-S", tree, ...named, "-m", message]);
+    const identity = await appIdentityWhereNoneSaved(this.repoDir);
+    const args = [...identity, "commit-tree", "-S", tree, ...named, "-m", message];
+    const commit = await this.ask(args);
     this.signed.set(key, commit);
     return commit;
   }

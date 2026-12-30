@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import * as m from "@shared/i18n/messages.generated";
 import { KeyedTurns } from "../keyedTurns";
 import { defaultBranchName, resolveCommit } from "./changeReading";
+import { appIdentityWhereNoneSaved } from "./commitName";
 import { git, gitFailure, gitFolderOf } from "./git";
 import { GIT_SAYS_ENGLISH, MergeUndo } from "./mergeUndo";
 import { MergeNotSigned, type MergeSigner } from "./signedMerge";
@@ -197,6 +198,7 @@ export async function landInFolder(
   await requireIdleFolderTakesMerge(repoDir, base, head);
   check();
   const signs = !forward && (await signer.signs());
+  const identity = forward ? [] : await appIdentityWhereNoneSaved(repoDir);
   const signed = signs && tree ? await signer.commitTree(tree, [target, head], message) : undefined;
   // The person had a minute to edit the folder while their signing program asked.
   if (signed) await requireIdleFolderTakesMerge(repoDir, base, head);
@@ -213,12 +215,14 @@ export async function landInFolder(
     throw caught;
   }
   try {
-    if (signs && !signed) await mergeThenSign(input, undo);
+    if (signs && !signed) await mergeThenSign(input, undo, identity);
     else {
       const onto = forward ? head : signed;
       await git(
         repoDir,
-        onto ? ["merge", "--ff-only", onto] : ["merge", "--no-ff", "-m", message, head],
+        onto
+          ? ["merge", "--ff-only", onto]
+          : [...identity, "merge", "--no-ff", "-m", message, head],
         { env: GIT_SAYS_ENGLISH },
       );
     }
@@ -263,9 +267,15 @@ async function requireIdleFolderTakesMerge(
  * the folder: merged there without a commit, signed, and the branch moved
  * last. The caller's undo takes the folder back from any failure.
  */
-async function mergeThenSign(input: MergeInput, undo: MergeUndo): Promise<void> {
+async function mergeThenSign(
+  input: MergeInput,
+  undo: MergeUndo,
+  identity: readonly string[],
+): Promise<void> {
   const { repoDir, branch, into, target, head, message, signer, check } = input;
-  await git(repoDir, ["merge", "--no-ff", "--no-commit", head], { env: GIT_SAYS_ENGLISH });
+  await git(repoDir, [...identity, "merge", "--no-ff", "--no-commit", head], {
+    env: GIT_SAYS_ENGLISH,
+  });
   const tree = await git(repoDir, ["write-tree"], { env: GIT_SAYS_ENGLISH });
   undo.wrote(tree);
   const commit = await signer.commitTree(tree, [target, head], message);
@@ -344,8 +354,11 @@ export async function landBesideFolder(
     // The person had a minute to switch the folder while their signing program asked.
     await requireNotCheckedOut(repoDir, into);
     check();
-  } else
-    commit = await git(repoDir, ["commit-tree", tree, "-p", target, "-p", head, "-m", message]);
+  } else {
+    const identity = await appIdentityWhereNoneSaved(repoDir);
+    const parents = ["-p", target, "-p", head];
+    commit = await git(repoDir, [...identity, "commit-tree", tree, ...parents, "-m", message]);
+  }
   await git(repoDir, ["update-ref", "-m", reason, ref, commit, target], {
     env: GIT_SAYS_ENGLISH,
   });
