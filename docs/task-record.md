@@ -568,6 +568,7 @@ That context includes reports, cards and their media, never the origin's working
 A basis, origin or replacement section copies the final answer and the newest report before it whole.
 One line names the older reports by event, with the `tasks` read that returns them (`basisSectionParts`, `src/core/orchestrator/intentBrief.ts`).
 An unsafe data reader may not read the record (`docs/agents-reach.md`, "An unsafe data reader"), so the replacement it starts carries every report whole.
+A plan critique and a repair assessment get their source's reports no other way, so their basis carries every report whole too (`docs/review-handoffs.md`).
 A verified basis or replacement in the same repository still carries recoverable code; an explicit `branch_from` still selects the starting commit.
 That code, while the source's working copy is present, is the commit it has checked out (`otherCheckedOutBranch`): when its crewmate committed on another branch than the task's own, the brief names that branch, or brings it home from another computer to the source's own ref for it, never the task's branch it left behind; a detached checkout, or a computer that cannot say, hands on the task's own branch, as a story does.
 A basis or replacement in another repository starts the task from its own repository's code, on a work computer and at home alike: it carries the reports, card and thread, never the source's branch, saved code or a starting point, and it never brings a live branch home from another computer.

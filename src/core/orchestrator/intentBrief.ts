@@ -1198,16 +1198,16 @@ export function basisSectionParts(
   // assignment carries: the brief names where the rest are, so a conversation
   // that starts over never reads them all again (INF-11899's plan, part b). A
   // repair assessment or a plan critique (`isHostAssessment`) has no review
-  // assignment to carry the builder's report, so its basis reads as any
-  // other's; the advice on a review's findings carries the newest in its own
-  // brief, as a review does.
+  // assignment to carry the builder's report, so it keeps them; the advice
+  // on a review's findings carries the newest in its own brief, as a review does.
   const reviewBasis = source === "basis" && reviewer;
+  const assessmentBasis = source === "basis" && !builder && !reviewer;
   const latest = facts.reports?.at(-1);
   if (reviewBasis && facts.reports?.length) {
     lines.push(
       "",
       // i18n-exempt: served to the reviewer crewmate in its brief, stays English
-      `Its reports are on its record, ${facts.reports.length} so far: your review assignment carries the newest as the builder's report. Read earlier ones with the ${appTool("tasks")} query, key ${facts.key}, field reports, only when a finding turns on them.`,
+      `Its reports are on its record, ${facts.reports.length} so far: your review assignment carries the newest as the builder's report. ${readReportsLine(facts.key, "earlier ones", "only when a finding turns on them")}`,
     );
   }
   // The latest report is the outcome; the ones before it are history.
@@ -1221,7 +1221,7 @@ export function basisSectionParts(
   if (facts.result) lines.push("", RESULT_WORDS, resultText(facts.result));
   const earlier = latest?.text === facts.outcome ? facts.reports?.slice(0, -1) : facts.reports;
   if (earlier?.length && !reviewBasis) {
-    const pointedTo = facts.crewmateCannotReadRecord ? [] : earlier.slice(0, -1);
+    const pointedTo = assessmentBasis || facts.crewmateCannotReadRecord ? [] : earlier.slice(0, -1);
     lines.push(
       "",
       "Its earlier reports in chronological order (history, not additional approval):",
@@ -1281,7 +1281,12 @@ export function basisSectionParts(
 
 function olderReportsLine(key: string, older: readonly { event_id: number }[]): string {
   // i18n-exempt: served to a crewmate in its brief, stays English
-  return `Older ones are on its record, not copied here, by report event: ${older.map((entry) => entry.event_id).join(", ")}. Read them with the ${appTool("tasks")} query, key ${key}, field reports, when your work turns on them.`;
+  return `Older ones are on its record, not copied here, by report event: ${older.map((entry) => entry.event_id).join(", ")}. ${readReportsLine(key, "them", "when your work turns on them")}`;
+}
+
+function readReportsLine(key: string, which: string, when: string): string {
+  // i18n-exempt: served to a crewmate in its brief, stays English
+  return `Read ${which} with the ${appTool("tasks")} query, key ${key}, field reports, ${when}.`;
 }
 
 /** Where a source's card is, or its body, with the pictures and recordings it shows. */

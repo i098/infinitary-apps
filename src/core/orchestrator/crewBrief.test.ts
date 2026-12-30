@@ -2,7 +2,9 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { AttachmentRef } from "@shared/attachments";
+import { REPAIR_ASSESSMENT_SOURCE } from "@shared/checkRepair";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
+import { PLAN_CRITIQUE_SOURCE } from "@shared/planCritique";
 import { taskHoldWords } from "@shared/taskHold";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -254,6 +256,46 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
         expect(brief).not.toContain("Oldest survey.");
         expect(brief).not.toContain("Older survey.");
       }
+    },
+  );
+
+  it.each([
+    { child: "a plan critique", kind_source: PLAN_CRITIQUE_SOURCE, whole: true },
+    { child: "a repair assessment", kind_source: REPAIR_ASSESSMENT_SOURCE, whole: true },
+    { child: "a build on the same answer", kind_source: undefined, whole: false },
+  ])(
+    "hands $child the older reports of its basis whole: $whole",
+    async ({ kind_source, whole }) => {
+      const crewmate = fakeCrewmate();
+      const { supervisor, tasks } = setup(crewmate);
+      const source = seedTask(tasks, {
+        id: "t-source",
+        title: "Plan the pager",
+        prompt: "Goal: plan the pager",
+        status: "completed",
+      });
+      const reports = ["Oldest plan.", "Older plan.", "Newest plan.", "Final answer."];
+      for (const text of reports) tasks.turns.recordReport(source.id, { text });
+      tasks.close(source.id, { status: "done", reason: "finished", actor: "host" });
+      const child = seedTask(tasks, {
+        id: "t-child",
+        title: "Read the pager plan",
+        prompt: "Goal: read the pager plan",
+        status: "queued",
+        shape: {
+          deliverable: "change",
+          basis: source.id,
+          ...(kind_source ? { kind: "review", kind_source } : { kind: "fix" }),
+        },
+      });
+      await supervisor.starts.startQueuedNow(child.id);
+      await tick();
+      const brief = crewmate.promptCalls[0] ?? "";
+      expect(brief).toContain("Its report - the final answer it recorded:\nFinal answer.");
+      expect(brief).toContain(":\nNewest plan.");
+      expect(brief.includes(":\nOldest plan.")).toBe(whole);
+      expect(brief.includes(":\nOlder plan.")).toBe(whole);
+      expect(brief.includes("by report event:")).toBe(!whole);
     },
   );
 

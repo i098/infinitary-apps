@@ -1296,6 +1296,23 @@ describe("the basis section (Task B, captain F3 A)", () => {
     expect(section).not.toContain("First survey");
   });
 
+  it("keeps every report whole in the basis of a plan critique or a repair assessment", () => {
+    const reports = [
+      { event_id: 11, text: "First survey: the pager loses its place." },
+      { event_id: 12, text: "Second survey: the list redraws twice." },
+      { event_id: 15, text: "Full specification: stable external pager." },
+      { event_id: 19, text: facts.outcome },
+    ];
+    const parts = basisSectionParts({ ...facts, taskId: "ans9", reports }, "basis", false);
+    expect(parts.filter((part) => typeof part !== "string")).toEqual([
+      { taskId: "ans9", eventId: 19, text: facts.outcome },
+      { taskId: "ans9", eventId: 11, text: "First survey: the pager loses its place." },
+      { taskId: "ans9", eventId: 12, text: "Second survey: the list redraws twice." },
+      { taskId: "ans9", eventId: 15, text: "Full specification: stable external pager." },
+    ]);
+    expect(briefText(parts)).not.toContain("by report event:");
+  });
+
   // INF-11899's plan, part b: a review's basis names where the builder's reports are instead of
   // copying them, since its review assignment carries the newest.
   it("copies none of a reviewed builder's reports and names how many its record holds", () => {

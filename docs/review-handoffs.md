@@ -39,9 +39,7 @@ It says how many the builder's record holds and that the assignment carries the 
 So a restarted reviewer reads one report, never every report the builder sent before.
 The advice on a review's findings carries the builder's report in its own brief, as a review does.
 A repair assessment's brief and a plan critique's carry no builder's report,
-so their basis carries the builder's or planner's reports as any other basis does:
-the final answer and the newest one before it whole,
-the older ones by event (`isHostAssessment`).
+so their basis carries every one of the builder's or planner's reports whole (`isHostAssessment`).
 A review started before this rule keeps the brief it was started with.
 
 ## A handoff inside the same conversation
