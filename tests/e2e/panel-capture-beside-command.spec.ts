@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { noScreenReason, noWindowReason } from "../../src/core/personal/captureWords";
 import { renderCaptureText } from "../../src/core/pi/panelTools";
+import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedMockModelCatalog } from "./accountFixtures";
 import { endCommands, run, runEnv } from "./commandRun";
@@ -11,7 +12,7 @@ import { launchApp } from "./launch";
 import { mockModelsJson } from "./mockModels";
 import { type MockProviderServer, type Scenario, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
-import { providerMessages } from "./providerRequest";
+import { latestServedTurn, providerMessages } from "./providerRequest";
 import { panelOnRail } from "./scenarios/panelOnRail";
 import { panelStepHeld } from "./scenarios/panelPlaceHeld";
 import { PERSONAL_PANEL_PROMPT_MARKER, personalPanels } from "./scenarios/personalPanels";
@@ -48,6 +49,24 @@ function captureAnswers(provider: MockProviderServer): string[] {
   return answers;
 }
 
+async function firstmateHearsReport(provider: MockProviderServer): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        provider
+          .requestBodies()
+          .filter((body) => body.includes(FIRSTMATE_PERSONA))
+          .flatMap((body) => latestServedTurn(body)?.segments ?? [])
+          .some(
+            ({ body }) =>
+              body.includes(" reported on task ") &&
+              body.includes(`"${MOCK_PANEL_TITLE}": ${MOCK_PANEL_REPORT}`),
+          ),
+      { timeout: 180_000 },
+    )
+    .toBe(true);
+}
+
 /** A PNG file's width and height, from its header chunk. */
 function pngSize(file: string): { width: number; height: number } {
   const bytes = readFileSync(file);
@@ -73,11 +92,7 @@ for (const rail of ["left", "right"] as const) {
         await input.fill(`${PERSONAL_PANEL_PROMPT_MARKER} ${MOCK_PANEL_TITLE}`);
         await input.press("Enter");
         // The crew script captures its draft, places it, captures it again, then reports.
-        await expect
-          .poll(() => provider.requestBodies().some((body) => body.includes(MOCK_PANEL_REPORT)), {
-            timeout: 180_000,
-          })
-          .toBe(true);
+        await firstmateHearsReport(provider);
         await expect(
           page.locator(`[data-rail="${rail}"] [data-side-panel="${MOCK_PANEL_ID}"]`),
         ).toBeVisible({ timeout: 30_000 });
@@ -144,11 +159,7 @@ for (const { session, sessionEnv, reason } of [
         await opened.close();
       }
       provider.releaseThreadAnswer();
-      await expect
-        .poll(() => provider.requestBodies().some((body) => body.includes(MOCK_PANEL_REPORT)), {
-          timeout: 180_000,
-        })
-        .toBe(true);
+      await firstmateHearsReport(provider);
 
       const refused = renderCaptureText({ ok: false, id: MOCK_PANEL_ID, reason });
       expect(captureAnswers(provider)).toEqual([refused, refused]);
