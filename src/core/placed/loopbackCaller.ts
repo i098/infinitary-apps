@@ -87,15 +87,15 @@ function socketInodes(table: string, ends: LoopbackEnds): Set<string> {
   return inodes;
 }
 
-export async function firstProcPeer(
+export async function procPeerPids(
   pids: readonly number[],
   sockets: ReadonlySet<string>,
   openFiles: (pid: number) => Promise<string[]> = procOpenFiles,
 ): Promise<number[]> {
-  for (const pid of pids) {
-    if ((await openFiles(pid)).some((target) => sockets.has(target))) return [pid];
-  }
-  return [];
+  const peers: number[] = [];
+  for (const pid of pids)
+    if ((await openFiles(pid)).some((target) => sockets.has(target))) peers.push(pid);
+  return peers;
 }
 
 async function procPeers(ends: LoopbackEnds): Promise<number[] | null> {
@@ -108,7 +108,7 @@ async function procPeers(ends: LoopbackEnds): Promise<number[] | null> {
   const pids = await procPids();
   if (!pids || inodes.size === 0) return null;
   const sockets = new Set([...inodes].map((inode) => `socket:[${inode}]`));
-  return firstProcPeer(pids, sockets);
+  return procPeerPids(pids, sockets);
 }
 
 /**
@@ -150,6 +150,23 @@ export function inCrewShell(...of: Parameters<typeof crewShellOf>): boolean {
   return crewShellOf(...of) !== undefined;
 }
 
+export function callerReadingFromPeers(
+  peers: readonly number[],
+  rows: readonly ProcessReading[],
+  appPid: number,
+  shells?: (group: number) => ShellGroup | undefined,
+): CallerReading {
+  const byPid = new Map(rows.map((row) => [row.pid, row]));
+  const answers = peers.map((pid) => {
+    const row = byPid.get(pid);
+    if (row && shells && inCrewShell(row, byPid, shells)) return true;
+    return descendsFrom(pid, appPid, byPid);
+  });
+  if (answers.includes(true)) return { status: "checked", crew: true };
+  if (answers.includes(undefined)) return { status: "unreadable" };
+  return { status: "checked", crew: false };
+}
+
 /**
  * Who holds the client end of a loopback connection, and whether it is the
  * crew's: started by the app (`appPid`, this process unless named), or in a
@@ -175,15 +192,5 @@ export async function loopbackCaller(
   if (!peers || peers.length === 0) return { status: "unreadable" };
   const rows = await readProcesses();
   if (!rows) return { status: "unreadable" };
-  const byPid = new Map(rows.map((row) => [row.pid, row]));
-  const appPid = options.appPid ?? process.pid;
-  const { shells } = options;
-  const answers = peers.map((pid) => {
-    const row = byPid.get(pid);
-    if (row && shells && inCrewShell(row, byPid, shells)) return true;
-    return descendsFrom(pid, appPid, byPid);
-  });
-  if (answers.includes(true)) return { status: "checked", crew: true };
-  if (answers.includes(undefined)) return { status: "unreadable" };
-  return { status: "checked", crew: false };
+  return callerReadingFromPeers(peers, rows, options.appPid ?? process.pid, options.shells);
 }

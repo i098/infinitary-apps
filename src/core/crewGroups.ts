@@ -369,7 +369,6 @@ function scopeArgs(slice: string, unit: string, oomPolicy: boolean): string[] {
 /** A program the app started in a task's group, for naming it when the system holds or stops it. */
 export type CrewProgram = { owner: string; program: string; unit: string; started: number };
 
-const MAX_LAUNCHED = 512;
 const launched = new Map<string, CrewProgram>();
 
 /** The programs started in groups, newest last, which the memory watch reads. */
@@ -398,10 +397,6 @@ export function inTaskGroup(
   const groups = current;
   if (groups.kind !== "on") return undefined;
   const unit = `infinitary-task-${ownerWord(owner)}-${randomBytes(4).toString("hex")}`;
-  if (launched.size >= MAX_LAUNCHED) {
-    const oldest = launched.keys().next().value;
-    if (oldest !== undefined) launched.delete(oldest);
-  }
   launched.set(unit, { owner, program: program.slice(0, 200), unit, started: Date.now() });
   return {
     args: [
