@@ -117,6 +117,29 @@ describe("this computer's window, as a first mate a command started asks it", ()
       expect(sent).toEqual([]);
     });
 
+    it("tells a computer with no screen from one whose window can still open, asked anew each time", async () => {
+      let screen = false;
+      const own = new OwnWindow(
+        () => {},
+        async () => screen,
+      );
+      await expect(own.capturePanel(panel)).resolves.toBe("no-screen");
+      screen = true;
+      await expect(own.capturePanel(panel)).resolves.toBe("no-window");
+    });
+
+    it("asks a window open beside it even where the session has no screen", async () => {
+      const sent: OwnWindowAsked[] = [];
+      const own = new OwnWindow(
+        (asked) => sent.push(asked),
+        async () => false,
+      );
+      own.here(connection(["window-panel-capture"]).viewer);
+      const asked = own.capturePanel(panel);
+      own.answer(sent[0]?.id ?? "", { kind: "capture-panel", picture: "no-panel" });
+      await expect(asked).resolves.toBeNull();
+    });
+
     it("refuses in plain words a window from before the ask, which would never answer it", async () => {
       const { own, sent } = firstMate();
       own.here(connection(["message-picture-sets"]).viewer);

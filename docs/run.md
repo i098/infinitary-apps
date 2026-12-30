@@ -406,7 +406,9 @@ The first mate stores each setting once and tells the window, the window applies
   "Trusted approvals").
   A crewmate's `capture_panel` with an `id` is photographed by this window's program,
   which draws the panels,
-  and with no window open the capture says no window was found (`docs/personal-panels.md`,
+  and with no window open the capture says no window was found,
+  or, on a computer with no screen to open one on,
+  that this computer cannot photograph panels (`docs/personal-panels.md`,
   "Placed on the rail").
   The window tells the first mate when it comes to the front, which refreshes a stale reading of the plan's allowance (`inf:own-window:focused`), and when dictation's first-use microphone step is done (`inf:voice:primed`).
   It says whether it holds words not yet sent,

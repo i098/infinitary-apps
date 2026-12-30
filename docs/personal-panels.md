@@ -276,7 +276,13 @@ For the rest of the session the rails take that tree in place of the last commit
 The window that answers is the one on the first mate's own computer: a window on another computer draws the captain's panels too and says what it did with each, and the first mate keeps none of that, since the rail a crewmate photographs is the one beside it (`docs/view.md`, "Panels in every window").
 Beside a command the first mate's program draws no window (`docs/run.md`, "The window opened beside it"), so the window's own program takes the capture: the first mate asks it with the `capture-panel` kind of `inf:own-window:ask` (`OwnWindow.capturePanel`, `src/core/ownWindow.ts`), the window photographs the panel as it would its own (`captureDockedPanel`), and the PNG comes back in its answer, sent in parts when it is longer than a frame.
 The first mate stops waiting for that answer after 30 seconds (`PANEL_CAPTURE_ANSWER_MS`), past the window's own bound, and the capture says the window gave no answer.
-A capture that finds no window to look in, with none open or none beside the command, says so whatever the window last said of the panel, and a panel the window last called drawn that the capture did not find there reads as not found yet, never as off screen (`PanelBuildTools.capture`).
+A capture that finds no window to look in, with none open or none beside the command, says so whatever the window last said of the panel, and asks for a new capture once the captain's window is open.
+On a Linux computer whose desktop session has no screen (`src/main/host/sessionScreen.ts`,
+read again at each capture),
+no window can open beside the command,
+so the capture says instead that this computer cannot photograph panels,
+and the crewmate goes on and reports without a picture.
+A panel the window last called drawn that the capture did not find there reads as not found yet, never as off screen (`PanelBuildTools.capture`).
 A window from before the `window-panel-capture` contract change is never asked, and the capture says to open it again.
 That window answers for every panel it knows (`startPanelMounts`, `src/renderer/src/plugins/panelMounts.ts`), read from the records the rails draw from: the registered panels, the captain's layout, the panel's own `rail.show`, a refusal at registration (`railRefusals`: a real registration error, such as a panel of the captain's named after one of the app's whose id the app's panel already holds, kept with its words), each body's own word (`panelBodies`: imported and drawn, or stopped with the error's first line), and what each rail's room ladder did as the rail last measured it (`railFolds`, which `Rail.tsx` draws from too; `docs/ui-plugins.md`, "When a rail runs out of room").
 Its states are `drawn`, `collapsed`, `folded`, `gathered`, `loading`, `stopped`, `off`, `hidden` and `refused`, each with its version, its rail and the reason (`src/shared/personal/mounts.ts`).

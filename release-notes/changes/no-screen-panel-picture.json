@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "no-screen-panel-picture",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate no longer waits for a picture of your panel on a computer with no screen",
+      "body": "A crewmate looks at pictures of a panel it builds for you, and only an open Infinitary window can draw them. On a Linux computer with no screen, no window can open, yet the crewmate was told to try again once yours was. It now learns that this computer cannot take those pictures, goes on without them and says so in its report.",
+      "noPicture": "No view changes: only what a crewmate is told on a computer with no screen differs.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

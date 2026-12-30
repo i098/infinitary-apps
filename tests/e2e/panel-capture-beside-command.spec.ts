@@ -11,6 +11,7 @@ import { type MockProviderServer, type Scenario, startMockProvider } from "./moc
 import { promptInput } from "./prompt";
 import { providerMessages } from "./providerRequest";
 import { panelOnRail } from "./scenarios/panelOnRail";
+import { panelStepHeld } from "./scenarios/panelPlaceHeld";
 import { PERSONAL_PANEL_PROMPT_MARKER, personalPanels } from "./scenarios/personalPanels";
 import { asScripted } from "./scriptedView";
 
@@ -101,6 +102,58 @@ for (const rail of ["left", "right"] as const) {
         ran.child.kill("SIGTERM");
         await ran.exited;
       }
+    } finally {
+      await provider.close();
+    }
+  });
+}
+
+for (const { session, sessionEnv, refusal } of [
+  {
+    session: "with no screen",
+    sessionEnv: () => ({ XDG_RUNTIME_DIR: scratchDir("infinitary-no-session-") }),
+    refusal:
+      "this computer cannot photograph panels, because only an open window draws them and no Infinitary window can open on a computer with no screen; go on without a picture, and say so in your report.",
+  },
+  {
+    session: "with a screen",
+    sessionEnv: () => ({ DISPLAY: process.env.DISPLAY as string }),
+    refusal:
+      "the capture found no Infinitary window open on this computer, and only an open window draws the panels; capture again once the captain's window is open.",
+  },
+]) {
+  test(`a command ${session} and no window open tells its crewmate why it has no picture, and the build goes on`, async () => {
+    test.skip(process.platform !== "linux", "only Linux runs with no screen");
+    test.setTimeout(300_000);
+    const provider = await startMockProvider({
+      scenarios: [panelStepHeld("write"), personalPanels],
+    });
+    try {
+      const userDataDir = scratchDir("infinitary-capture-no-window-");
+      seedMockModelCatalog(userDataDir, mockModelsJson(provider.port));
+      const ran = run({ ...(await runEnv(userDataDir)), ...sessionEnv() });
+      await ran.started();
+      const opened = await launchApp({ userDataDir });
+      try {
+        const input = promptInput(opened.page);
+        await input.click();
+        await input.fill(`${PERSONAL_PANEL_PROMPT_MARKER} ${MOCK_PANEL_TITLE}`);
+        await input.press("Enter");
+        await expect.poll(() => provider.heldThreadAnswers(), { timeout: 120_000 }).toBe(1);
+      } finally {
+        await opened.close();
+      }
+      provider.releaseThreadAnswer();
+      await expect
+        .poll(() => provider.requestBodies().some((body) => body.includes(MOCK_PANEL_REPORT)), {
+          timeout: 180_000,
+        })
+        .toBe(true);
+
+      const refused = `Could not capture "${MOCK_PANEL_ID}": "${MOCK_PANEL_ID}" could not be photographed: ${refusal}`;
+      expect(captureAnswers(provider)).toEqual([refused, refused]);
+      ran.child.kill("SIGTERM");
+      await ran.exited;
     } finally {
       await provider.close();
     }

@@ -83,6 +83,7 @@ export type CoreOptions = {
    * page a view's own request opens always does (`inf:app:open-page`).
    */
   startedByCommand?: boolean;
+  desktopScreen?: () => Promise<boolean>;
   /**
    * The language the computer itself asks for (docs/i18n.md, "The language
    * choice"): the core speaks the captain's saved choice over it from the
@@ -143,7 +144,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // a panel's picture and, on Linux, Copy value's write are the window's to take,
   // and on a Windows PC the window owns the prompt that confirms the person.
   const ownWindow = options.startedByCommand
-    ? new OwnWindow((asked) => events.emit("inf:own-window:ask", asked))
+    ? new OwnWindow((asked) => events.emit("inf:own-window:ask", asked), options.desktopScreen)
     : undefined;
   const host: HostCapabilities = {
     ...given,

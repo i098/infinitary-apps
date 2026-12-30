@@ -4,15 +4,18 @@ import { hostEnv } from "@core/hostEnv";
 import { findOnPath } from "@core/userBin";
 
 /**
- * Whether this user's desktop session can show the secret store's prompt on
- * Linux (docs/secrets.md, "Opening GNOME Keyring with its password"), asked
- * at each Unlock and each ask card. The store's prompt is started by the
- * store, which the user's systemd starts with its own environment, so that
- * environment's DISPLAY or WAYLAND_DISPLAY is the answer. A run started at
- * login or boot can begin before the session hands its display to systemd,
- * and its unit drops WAYLAND_DISPLAY, so its own environment is not; it
- * counts only as a yes, read once at start before a run points DISPLAY at a
- * display of its own. A user manager that does not answer reads as none.
+ * Whether this user's desktop session has a screen on Linux: one to show the
+ * secret store's prompt (docs/secrets.md, "Opening GNOME Keyring with its
+ * password"), asked at each Unlock and each ask card, and one to open a
+ * window that photographs a panel (docs/personal-panels.md, "Placed on the
+ * rail"), asked at each capture that finds none open. The store's prompt is
+ * started by the store, which the user's systemd starts with its own
+ * environment, so that environment's DISPLAY or WAYLAND_DISPLAY is the
+ * answer. A run started at login or boot can begin before the session hands
+ * its display to systemd, and its unit drops WAYLAND_DISPLAY, so its own
+ * environment is not; it counts only as a yes, read once at start before a
+ * run points DISPLAY at a display of its own. A user manager that does not
+ * answer reads as none.
  */
 export function sessionScreen(
   startedWith: NodeJS.ProcessEnv,

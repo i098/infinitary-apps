@@ -1020,7 +1020,7 @@ export class BesideWindow {
     if (!capture) return "no-window";
     const shot = await capture({ panelId: ask.panelId, theme: ask.theme });
     if (shot === null) return "no-panel";
-    if (shot === "no-window") return shot;
+    if (typeof shot === "string") return "no-window";
     return { png: shot.png.toString("base64"), width: shot.width, height: shot.height };
   }
 

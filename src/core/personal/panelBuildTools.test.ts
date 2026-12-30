@@ -65,6 +65,19 @@ describe("capture_panel's words when the capture finds no picture", () => {
     expect(result).toEqual({ ok: false, id: "tokyo-clock", reason: noWindow });
   });
 
+  it.each(["docked", "draft"] as const)(
+    "says this computer cannot photograph panels where no window can open, for a %s panel",
+    async (building) => {
+      const result = await tools(async () => "no-screen", building).capture("tokyo-clock", "t-1");
+      expect(result).toEqual({
+        ok: false,
+        id: "tokyo-clock",
+        reason:
+          '"tokyo-clock" could not be photographed: this computer cannot photograph panels, because only an open window draws them and no Infinitary window can open on a computer with no screen; go on without a picture, and say so in your report',
+      });
+    },
+  );
+
   it("says a panel the window last called drawn was not found there, never that it is not on screen", async () => {
     const result = await tools(async () => null, "docked").capture("tokyo-clock", "t-1");
     expect(result).toEqual({

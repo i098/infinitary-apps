@@ -203,6 +203,13 @@ export class PanelBuildTools {
         const why = (error as Error).message.replace(/[.\s]+$/, "");
         return { ok: false, id, reason: `"${id}" could not be photographed: ${why}` };
       }
+      if (shot === "no-screen") {
+        return {
+          ok: false,
+          id,
+          reason: `"${id}" could not be photographed: this computer cannot photograph panels, because only an open window draws them and no Infinitary window can open on a computer with no screen; go on without a picture, and say so in your report`,
+        };
+      }
       // Whatever the window last said of the panel, no window was there to photograph it in.
       if (shot === "no-window") {
         return {

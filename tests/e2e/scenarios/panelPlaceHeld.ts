@@ -1,6 +1,16 @@
 import { panelCrewmateAnswer } from "../crewScripts";
 import type { Scenario } from "../mockProvider";
 
+export const panelStepHeld =
+  (tool: string): Scenario =>
+  () =>
+  (request) => {
+    const answer = panelCrewmateAnswer(request);
+    if (!answer || !("calls" in answer)) return undefined;
+    if (!answer.calls.some((call) => call.name === tool)) return undefined;
+    return { threadHeld: answer.calls };
+  };
+
 /**
  * The panel crewmate's place, held until the journey lets it go
  * (`releaseThreadAnswer`). Until the place, the build's draft stays drawn out
@@ -9,9 +19,4 @@ import type { Scenario } from "../mockProvider";
  * once, the place could drop the draft between two of the journey's looks at
  * it on a loaded computer, and the journey never saw the draft it promises.
  */
-export const panelPlaceHeld: Scenario = () => (request) => {
-  const answer = panelCrewmateAnswer(request);
-  if (!answer || !("calls" in answer)) return undefined;
-  if (!answer.calls.some((call) => call.name === "place_panel")) return undefined;
-  return { threadHeld: answer.calls };
-};
+export const panelPlaceHeld = panelStepHeld("place_panel");

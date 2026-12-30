@@ -71,7 +71,10 @@ export class OwnWindow {
   /** Told as each window says it is open. */
   onHere: (() => void) | undefined;
 
-  constructor(private readonly send: (asked: OwnWindowAsked) => void) {}
+  constructor(
+    private readonly send: (asked: OwnWindowAsked) => void,
+    private readonly desktopScreen?: () => Promise<boolean>,
+  ) {}
 
   /** The window says it is open, on the connection that asked; it is forgotten when that connection drops. */
   here(window: BrowserViewer): void {
@@ -144,8 +147,9 @@ export class OwnWindow {
 
   /**
    * One panel's picture as the window draws it (`HostPanelCapture`):
-   * `no-window` when none is open to ask. A window from before this ask
-   * would never answer it, so it is refused in plain words instead.
+   * `no-window` when none is open to ask, or `no-screen` when this computer's
+   * desktop session has no screen to open one on. A window from before this
+   * ask would never answer it, so it is refused in plain words instead.
    */
   async capturePanel(
     input: {
@@ -153,7 +157,8 @@ export class OwnWindow {
       theme: "dark" | "light";
     },
     signal?: AbortSignal,
-  ): Promise<HostPanelShot | null | "no-window"> {
+  ): Promise<HostPanelShot | null | "no-window" | "no-screen"> {
+    if (!this.window && (await this.desktopScreen?.()) === false) return "no-screen";
     if (!this.window) return "no-window";
     if (!this.takesPanelCaptures())
       throw new Error(

@@ -1265,6 +1265,7 @@ export async function startApp(
           const core = await coreCode.startCore(coreHost, {
             policy,
             startedByCommand: windowless,
+            ...(hostPlatform() === "linux" ? { desktopScreen } : {}),
             // A run reads the stops asked of it once its saved data is accepted, before its first
             // mate starts; one a stop already reached starts nothing.
             ...(windowless
