@@ -1,14 +1,7 @@
 import { forgeOf } from "@shared/forge";
 import { isForgeHostName } from "@shared/forges";
 import type { TaskShell } from "../session/session";
-import {
-  APP_GIT_EMAIL,
-  APP_GIT_IDENTITY,
-  APP_GIT_NAME,
-  configMatching,
-  effectiveConfigValues,
-  git,
-} from "./git";
+import { APP_GIT_EMAIL, APP_GIT_NAME, configMatching, effectiveConfigValues, git } from "./git";
 import { branchOfTaskFrom, TASK_MARKS } from "./taskBranches";
 import { taskCloneAt } from "./taskCloneFile";
 
@@ -70,8 +63,15 @@ export async function resolveCommitName(cwd: string): Promise<CommitName> {
   return (await savedCommitName(cwd)) ?? CREW_FALLBACK_COMMIT_NAME;
 }
 
-export async function appIdentityWhereNoneSaved(cwd: string): Promise<readonly string[]> {
-  return (await savedCommitName(cwd)) ? [] : APP_GIT_IDENTITY;
+export async function savedOrAppIdentityEnv(cwd: string): Promise<NodeJS.ProcessEnv> {
+  const saved = await savedCommitName(cwd);
+  const { name, email }: Partial<CommitName> = saved ? {} : CREW_FALLBACK_COMMIT_NAME;
+  return {
+    GIT_AUTHOR_NAME: name,
+    GIT_AUTHOR_EMAIL: email,
+    GIT_COMMITTER_NAME: name,
+    GIT_COMMITTER_EMAIL: email,
+  };
 }
 
 /**

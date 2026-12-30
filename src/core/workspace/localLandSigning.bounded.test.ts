@@ -75,6 +75,13 @@ const SAVED = {
 } as const;
 type Saved = keyof typeof SAVED;
 
+const FOREIGN_NAMES = {
+  GIT_AUTHOR_NAME: "Foreign Author",
+  GIT_AUTHOR_EMAIL: "author@foreign.invalid",
+  GIT_COMMITTER_NAME: "Foreign Committer",
+  GIT_COMMITTER_EMAIL: "committer@foreign.invalid",
+};
+
 /**
  * A project whose task branch waits to go in. Its signer is `ssh-keygen`
  * behind a script that counts each signature asked for and first runs
@@ -258,13 +265,17 @@ describe("the name a merge commit carries", () => {
   it.each(
     places.flatMap((place) =>
       (Object.keys(SAVED) as Saved[]).flatMap((saved) =>
-        (["true", "false"] as const).map((setting) => ({ place, saved, setting })),
+        (["true", "false"] as const).flatMap((setting) =>
+          (["no", "foreign"] as const).map((inherited) => ({ place, saved, setting, inherited })),
+        ),
       ),
     ),
   )(
-    "fits a project with $saved saved and commit.gpgsign $setting, written $place",
-    async ({ place, saved, setting }) => {
+    "fits a project with $saved saved, $inherited names inherited and commit.gpgsign $setting, written $place",
+    async ({ place, saved, setting, inherited }) => {
       const { dir, head, from, land } = await project({ place, saved, setting });
+      for (const [name, value] of Object.entries(FOREIGN_NAMES))
+        vi.stubEnv(name, inherited === "foreign" ? value : undefined);
 
       expect(await land()).toMatchObject({ mode: "merge", into: "main" });
       expect(await parentsOf(dir, "main")).toEqual([from, head]);

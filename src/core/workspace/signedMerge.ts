@@ -1,7 +1,6 @@
 import { englishOf, type SaidPart, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { signingWindowEnv } from "../hostEnv";
-import { appIdentityWhereNoneSaved } from "./commitName";
 import { git } from "./git";
 
 /**
@@ -57,23 +56,29 @@ export class MergeSigner {
   }
 
   /** A commit of `parents` (none for a first commit) holding `tree`, signed, that no branch names yet. */
-  async commitTree(tree: string, parents: readonly string[], message: string): Promise<string> {
+  async commitTree(
+    tree: string,
+    parents: readonly string[],
+    message: string,
+    identity: NodeJS.ProcessEnv = {},
+  ): Promise<string> {
     const key = [tree, ...parents, message].join("\0");
     const already = this.signed.get(key);
     if (already) return already;
     const named = parents.flatMap((sha) => ["-p", sha]);
-    const identity = await appIdentityWhereNoneSaved(this.repoDir);
-    const args = [...identity, "commit-tree", "-S", tree, ...named, "-m", message];
-    const commit = await this.ask(args);
+    const commit = await this.ask(["commit-tree", "-S", tree, ...named, "-m", message], identity);
     this.signed.set(key, commit);
     return commit;
   }
 
   /** Not under `GIT_SAYS_ENGLISH`: the signer's own window speaks the person's language. */
-  private async ask(args: string[]): Promise<string> {
+  private async ask(args: string[], identity: NodeJS.ProcessEnv): Promise<string> {
     this.onSigning();
     try {
-      return await git(this.repoDir, args, { timeoutMs: this.waitMs, env: signingWindowEnv() });
+      return await git(this.repoDir, args, {
+        timeoutMs: this.waitMs,
+        env: { ...signingWindowEnv(), ...identity },
+      });
     } catch (caught) {
       const { killed, stderr } = caught as { killed?: unknown; stderr?: unknown };
       throw new MergeNotSigned(killed === true, String(stderr || caught));
