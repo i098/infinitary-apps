@@ -720,31 +720,51 @@ describe("a call's frame between parts", () => {
 describe("a card's pictures while a long board goes", () => {
   const BOARD = 1_462_043;
   const PICTURE = 162_000;
+  const PHONE_GIVES_UP_AFTER = 40_000;
+  const SLOWS_AT = 800;
 
-  function opened(rate: number, pictures: number) {
+  function boardGoing(rate: number, ended?: () => void) {
     const link = linked({ pieceBytes: 4 * 1024, rate, trip: 80 });
     link.out.parts = true;
     link.out.longestPart = PHONE_PART_BYTES;
     link.out.callsBetween = true;
-    const cameWhole = () => link.arrived.filter(({ bytes }) => bytes === PICTURE + 1);
-    let beforeTheBoardEnded = 0;
     const board = push(1, "inf:tasks", BOARD);
-    link.out.send(
-      board.text,
-      () => {
-        beforeTheBoardEnded = cameWhole().length;
-      },
-      board.about,
-    );
-    for (let n = 0; n < pictures; n++) link.out.send("p".repeat(PICTURE), undefined, "picture");
-    while (link.out.waiting > 0) link.tick();
-    return { link, cameWhole, beforeTheBoardEnded };
+    link.out.send(board.text, ended, board.about);
+    return link;
   }
 
+  function opened(rate: number, pictures: number, bytes = PICTURE) {
+    let beforeTheBoardEnded = 0;
+    const link = boardGoing(rate, () => {
+      beforeTheBoardEnded = wholePictures(link, bytes).length;
+    });
+    for (let n = 0; n < pictures; n++) link.out.send("p".repeat(bytes), undefined, "picture");
+    while (link.out.waiting > 0) link.tick();
+    return { link, whole: wholePictures(link, bytes), beforeTheBoardEnded };
+  }
+
+  function slowed(change: { from: number; to: number; askedAfter: number; bytes: number }) {
+    const link = boardGoing(change.from);
+    while (link.now() < SLOWS_AT) link.tick();
+    link.rate = change.to;
+    while (link.now() < SLOWS_AT + change.askedAfter) link.tick();
+    const asked = link.now();
+    link.out.send("p".repeat(change.bytes), undefined, "picture");
+    while (link.out.waiting > 0) link.tick();
+    const heard = [asked, ...link.arrived.map(({ at }) => at).filter((at) => at > asked)];
+    return {
+      whole: wholePictures(link, change.bytes).length,
+      longestSilence: Math.max(...heard.slice(1).map((at, n) => at - (heard[n] as number))),
+    };
+  }
+
+  const wholePictures = (link: ReturnType<typeof linked>, bytes: number) =>
+    link.arrived.filter((one) => one.bytes === bytes + 1);
+
   it("arrive before the board ends, the first within 1.5 s", () => {
-    const { cameWhole, beforeTheBoardEnded } = opened(340, 5);
+    const { whole, beforeTheBoardEnded } = opened(340, 5);
     expect(beforeTheBoardEnded).toBe(5);
-    expect(cameWhole()[0]?.at).toBeLessThan(1_500);
+    expect(whole[0]?.at).toBeLessThan(1_500);
   });
 
   it("hold the board back by no more than its own length", () => {
@@ -752,13 +772,40 @@ describe("a card's pictures while a long board goes", () => {
     expect(beforeTheBoardEnded).toBe(Math.floor(BOARD / PICTURE));
   });
 
-  it("keep their place in parts on a link too slow to carry one within a second", () => {
-    const { link, cameWhole } = opened(100, 5);
-    expect(cameWhole()).toEqual([]);
-    expect(Math.max(...link.arrived.map(({ bytes }) => bytes))).toBeLessThanOrEqual(
-      PHONE_PART_BYTES,
-    );
+  it.each([
+    { why: "on a link too slow to carry one within a second", rate: 100, bytes: PICTURE },
+    { why: "when one is longer than 256 KiB, however fast the link", rate: 1_000, bytes: 700_000 },
+  ])("keep their place in parts $why", ({ rate, bytes }) => {
+    const { link, whole } = opened(rate, 5, bytes);
+    expect(whole).toEqual([]);
+    expect(Math.max(...link.arrived.map((one) => one.bytes))).toBeLessThanOrEqual(PHONE_PART_BYTES);
   });
+
+  it("wait for the link's first measure", () => {
+    const link = boardGoing(340);
+    link.out.send("p".repeat(PICTURE), undefined, "picture");
+    while (link.now() < 80) link.tick();
+    expect(wholePictures(link, PICTURE)).toEqual([]);
+    while (link.out.waiting > 0) link.tick();
+    expect(wholePictures(link, PICTURE)).toHaveLength(1);
+  });
+
+  it("keep their place once an answer has shown that the link slowed", () => {
+    const change = { from: 340, to: 20, askedAfter: 300, bytes: PICTURE };
+    const { whole, longestSilence } = slowed(change);
+    expect(whole).toBe(0);
+    expect(longestSilence).toBeLessThan(2_000);
+  });
+
+  it.each([
+    { from: 340, to: 7, askedAfter: 0, bytes: 256 * 1024 - 1 },
+    { from: 1_000, to: 7, askedAfter: 0, bytes: 700_000 },
+  ])(
+    "never leave a phone waiting past its patience when the link slows from $from to $to KB/s as one of $bytes B is asked for",
+    (change) => {
+      expect(slowed(change).longestSilence).toBeLessThan(PHONE_GIVES_UP_AFTER);
+    },
+  );
 });
 
 /**

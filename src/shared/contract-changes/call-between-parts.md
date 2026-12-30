@@ -2,5 +2,5 @@ A device that lists this reads a call's frame between the parts of a longer one 
 Such a frame is one whole text message that starts with a line feed, which no part does and a JSON reader skips; it belongs to no part and counts toward no length.
 The home sends these ahead of every push and answer waiting: the call's voice, words and state on `inf:call:live`, and the answers to `inf:call:*` and `inf:settings:live-voice`.
 A move, a lit button and an opened browser keep their place, since a push on its way may bring the card or task they name.
-A card picture (`inf:cards:picture`) goes between parts in the same form once the link carries it within a second.
+A card picture (`inf:cards:picture`) of at most 256 KiB goes between parts in the same form once the link carries it within a second.
 A device that does not list it gets a call's frames after the frame already begun, as before, and an older home sends none between parts.

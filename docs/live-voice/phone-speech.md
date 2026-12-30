@@ -15,7 +15,7 @@ A phone and home that both know `call-between-parts` pass them between the parts
 "Pacing and liveness"),
 so they come within about one window,
 or behind one card picture,
-which takes the link at most about a second.
+which takes about a second at most unless the link slows while it is on its way.
 From an older home they come behind whatever it is sending: a task board of a few megabytes holds them back for seconds while the home hears each piece on time.
 So while no answer comes the phone cannot tell a stalled upload from a long board, and it keeps sending.
 Speech is lost once either has lasted eight seconds with no answer.

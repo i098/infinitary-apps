@@ -78,6 +78,7 @@ export const LEAST_TRIP_MS = 25;
  */
 export const PHONE_PART_BYTES = 16 * 1024;
 const PICTURE_WITHIN_MS = 1_000;
+const LONGEST_PICTURE_BETWEEN_PARTS = 256 * 1024;
 /** How long the shortest round trip stands before a newer, longer one may replace it, as a path can change. */
 const TRIP_SPAN_MS = 10_000;
 /** How many round trips back the window takes the highest rate from, so one late answer does not shrink it. */
@@ -406,7 +407,12 @@ export class Outbox {
   private bringPicture(): void {
     const first = this.queue[0] as Frame;
     if (first.about === undefined || first.about === "call") return;
-    const most = Math.min(this.carriedWithin(PICTURE_WITHIN_MS), first.bytes - first.passed);
+    const newestRate = this.rates.at(-1)?.rate ?? 0;
+    const most = Math.min(
+      newestRate * PICTURE_WITHIN_MS,
+      LONGEST_PICTURE_BETWEEN_PARTS,
+      first.bytes - first.passed,
+    );
     const at = this.queue.findIndex(
       ({ about, wholePicture, bytes }, index) =>
         about === undefined || (index > 0 && wholePicture !== undefined && bytes <= most),
@@ -428,11 +434,6 @@ export class Outbox {
     frame.pieces = [whole];
     this.counted(whole, 1);
     this.queue.unshift(frame);
-  }
-
-  private carriedWithin(ms: number): number {
-    const lately = this.rates.filter((reading) => reading.at >= this.now() - TRIP_SPAN_MS);
-    return ms * Math.max(0, ...lately.map((reading) => reading.rate));
   }
 
   /**

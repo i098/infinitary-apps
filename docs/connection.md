@@ -508,7 +508,10 @@ A card picture (`inf:cards:picture`) goes to such a device the same way, behind 
 Nothing on its way changes a picture, since its name is minted once for its bytes, so it may pass any push or answer; it never passes a welcome or an order.
 It goes as one message,
 and the device hears nothing until all of it has arrived,
-so it goes between parts only once the rate the link measured in the last ten seconds carries it within a second (`PICTURE_WITHIN_MS` in `outbox.ts`).
+so it goes between parts only once the rate the device's newest answer measured carries it within a second (`PICTURE_WITHIN_MS` in `outbox.ts`),
+and never when it is longer than 256 KiB (`LONGEST_PICTURE_BETWEEN_PARTS`).
+The window takes the highest of the last few rates, which reads too high for some round trips after a link slows; one late answer here only keeps a picture in line until the next.
+A link that slows while a picture is on its way still brings the longest one inside the 40 seconds a phone waits for an answer, down to about 7 KB/s.
 A call's voice waits behind at most one such picture.
 Each frame lets at most its own length of pictures by, so pictures never hold a board back for more than about as long again.
 A picture the link does not carry in that time, or one asked before the link was measured, keeps its place in line, in parts, and goes ahead once the measure allows it.
