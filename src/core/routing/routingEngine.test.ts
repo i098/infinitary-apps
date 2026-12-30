@@ -141,9 +141,8 @@ describe("route", () => {
   const spentPin = { provider: "openrouter", id: "kimi-k2" };
 
   it("chooses by level when the only saved pin's allowance is spent, and records the pin as used up", () => {
-    const usual = route({ catalog, available, slotted, pins: [], bucket: "high" });
     const decision = route({ catalog, available, slotted, pins: [spentPin], bucket: "high" });
-    expect(decision.choice).toEqual(usual.choice);
+    expect(decision.choice).toEqual({ provider: "xai", id: "grok-4.5" });
     expect(decision.decidedBy).not.toBe("pin");
     expect(decision.reasons).toContain(
       "skipped the pinned openrouter/kimi-k2: its allowance is spent",
@@ -178,7 +177,7 @@ describe("route", () => {
     },
   );
 
-  it("takes the first saved pin with room, and the level's choice with none, for every pin order and allowance", () => {
+  it("takes the first saved pin with room, and the level's best model with room when none has, for every pin order and allowance", () => {
     const allowances = {
       room: { effectivePercentRemaining: 50 },
       spent: { effectivePercentRemaining: 0 },
@@ -207,10 +206,10 @@ describe("route", () => {
               if (!state) return [row];
               return allowances[state] ? [{ ...row, ...allowances[state] }] : [];
             });
-            const routed = (saved: typeof pins) =>
-              route({ catalog: read, available, slotted, pins: saved, bucket: "high" }).choice;
-            expect(routed(pins), `${pins.map((pin) => pin.id)} at ${[one, two, three]}`).toEqual(
-              pins.find((pin) => stateOf.get(pin.id) !== "spent") ?? routed([]),
+            const { choice } = route({ catalog: read, available, slotted, pins, bucket: "high" });
+            expect(choice, `${pins.map((pin) => pin.id)} at ${[one, two, three]}`).toEqual(
+              pins.find((pin) => stateOf.get(pin.id) !== "spent") ??
+                (stateOf.get("grok-4.5") === "room" ? available[1] : available[0]),
             );
             cases += 1;
           }
@@ -730,9 +729,8 @@ describe("route - a review's preferred model (INF-5021)", () => {
 
   it("passes over a preferred model whose allowance ran out before the start, and the usual pick takes the review", () => {
     // kimi-k2's reading is 0% remaining: the ladder's own check keeps it out.
-    const usual = route(review);
     const decision = route({ ...review, prefer: { provider: "openrouter", id: "kimi-k2" } });
-    expect(decision.choice).toEqual(usual.choice);
+    expect(decision.choice).toEqual({ provider: "openai-codex", id: "gpt-5.5" });
     expect(decision.reasons).toContain(
       "passed over the preferred openrouter/kimi-k2: its allowance is spent",
     );
