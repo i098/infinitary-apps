@@ -282,10 +282,10 @@ export type TaskRuntime = {
    * it last reported, and when (`ReportIntake.noteCommittedVersion`,
    * INF-7116 fix 3): read by the report call once the report counts, so the
    * sort at the turn's end stays synchronous unless `committedRead` still
-   * runs, and `committed` is then an earlier report's version, which owes no
-   * review. Its `end` lets the sorts that wait for it go on, and `newestSort`
-   * is the last of them, the only one a late version is sorted for again.
-   * Kept in memory only; a restart forgets it until the next report.
+   * runs, which leaves this unset. Its `end` lets the sorts that wait for it
+   * go on, and `newestSort` is the last of them, the only one a late version
+   * is sorted for again. Kept in memory only; a restart forgets it until the
+   * next report.
    */
   committed?: CommittedVersion;
   committedRead?: { ended: Promise<void>; end: () => void; newestSort?: object };

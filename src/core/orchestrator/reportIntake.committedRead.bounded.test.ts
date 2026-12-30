@@ -10,6 +10,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
+import { internalUploadAsked } from "../../../tests/helpers/liveValidation";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
@@ -336,20 +337,29 @@ describe("the version a Careful report reads", () => {
     expect(b.status()).toBe(committedAt(HEADS[1] ?? ""));
   });
 
-  it("asks for the late version's review when a review passed the version before it", async () => {
+  const first = HEADS[0] ?? "";
+  it.each([
+    ["a review passed the version before it", () => ({})],
+    [
+      "an exact effect waits at the version before it",
+      () => ({ validationHead: first, liveValidation: internalUploadAsked(first, Date.now()) }),
+    ],
+  ])("asks for the late version's review when %s", async (_when, asked) => {
     const b = await carefulBuilder();
     seedDelivery(b.h.tasks, b.taskId, {
       reviewVerdict: "pass",
-      reviewSha: HEADS[0],
-      reviewedAt: Date.now(),
-      headSha: HEADS[0],
+      reviewSha: first,
+      reviewedAt: Date.now() - 1_000,
+      headSha: first,
+      ...asked(),
     });
     vi.mocked(b.h.workspace.reviewChangeReading).mockImplementation(async (_repo, head) =>
-      (head === HEADS[0] ? "a" : "b").repeat(64),
+      (head === first ? "a" : "b").repeat(64),
     );
-    await vi.advanceTimersByTimeAsync(1_000);
     await b.secondReportOutlastsTheLimit();
+    expect(b.sorts().at(-1)).toMatchObject({ rule: "stopped" });
     expect(b.wakes().at(-1)).toContain(VERSION_UNREAD_WORDS);
+    expect(b.wakes().at(-1)).not.toContain(first.slice(0, 7));
     await b.endRead(1, "own commits");
     await vi.waitFor(() => expect(b.sorts().at(-1)).toMatchObject({ rule: "careful-unreviewed" }));
     expect(b.wakes().at(-1)).toContain(HEADS[1]?.slice(0, 7));

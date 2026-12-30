@@ -480,11 +480,9 @@ export class ReportSorting {
       // A pass that does not cover the version now on offer is named, so an
       // earlier review never reads as covering later work (INF-3141).
       const earlierPass = earlierPassOf(current?.delivery);
-      const { proofUnread, carefulUnreviewed, unstartedReview } = this.core.ladder.reviewHolds(
-        current,
-        this.core.now(),
-        task.committed,
-      );
+      const holds = this.core.ladder.reviewHolds(current, this.core.now(), task.committed);
+      const { proofUnread, unstartedReview } = holds;
+      const carefulUnreviewed = versionUnread ? undefined : holds.carefulUnreviewed;
       const seen = {
         ...witnesses,
         deliverable: witnesses.deliverable || working,

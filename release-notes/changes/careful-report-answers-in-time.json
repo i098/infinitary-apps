@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "crewmates",
       "title": "A Careful crewmate's report answers in time on a busy computer",
-      "body": "When a crewmate on a Careful task reported while the computer was busy, the report could be saved but its answer could miss the command's one-minute limit, so the crewmate sent the same report again. The report now answers within about five seconds while the app goes on reading the task's version, and the first mate still hears the version that report was about. When that read takes more than a minute, the first mate is told that the version is not read yet, and is asked for its review as soon as it is. A report that carries a validation record still waits first for the checks that can refuse it. A slow read can no longer put an older version back over a newer report's.",
+      "body": "When a crewmate on a Careful task reported while the computer was busy, the answer could miss the command's one-minute limit, so the crewmate sent the same report again. The report now answers within about five seconds while the app goes on reading the task's version. If that takes more than a minute, the first mate is told that the version is not read yet, and is asked for its review once it is. A report with a validation record still waits first for the checks that can refuse it. A slow read can no longer put an older version back over a newer report's.",
       "noPicture": "No screen changes: the report command answers sooner.",
       "noDocsSite": "No page describes how long a crewmate's report command waits.",
       "provenance": { "origin": "change" }

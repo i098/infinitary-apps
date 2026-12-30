@@ -296,8 +296,9 @@ export class ReportIntake {
    * A Careful builder's report reads the version its branch holds commits
    * of its own at, for the sort at the turn's end (INF-7116 fix 3); any
    * other task reads nothing and the report stays synchronous. A version
-   * that cannot be read is no fact, never a refused report. `at` is when
-   * the report it is read for was made.
+   * that cannot be read is no fact, never a refused report. The version an
+   * earlier report left goes as the read starts, so nothing takes it for
+   * this report's. `at` is when the report it is read for was made.
    */
   noteCommittedVersion(
     task: Pick<TaskRuntime, "id" | "committed" | "committedRead">,
@@ -305,15 +306,14 @@ export class ReportIntake {
   ): Promise<void> | undefined {
     task.committedRead?.end();
     delete task.committedRead;
+    delete task.committed;
     const record = this.options.tasks.get(task.id);
     if (
       !record ||
       record.shape?.kind === "review" ||
       this.options.tasks.policiesOf(record)?.rigor.value !== "reviewed"
-    ) {
-      delete task.committed;
+    )
       return undefined;
-    }
     let end = () => {};
     const ended = new Promise<void>((resolve) => {
       end = resolve;
@@ -326,7 +326,6 @@ export class ReportIntake {
         if (task.committedRead !== read) return;
         delete task.committedRead;
         if (head) task.committed = { head, at };
-        else delete task.committed;
         end();
       });
     return ended;

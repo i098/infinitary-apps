@@ -364,11 +364,8 @@ The call waits 5 seconds at most for that read, so a slow one does not hold the 
 A report that carries a validation record waits without a limit for that record's own git reads first, since they can refuse it.
 A version read that takes longer goes on, and the sort at the turn's end waits for it, 60 seconds at most, before it decides.
 Past that, or once a newer report counts, it sorts with the version unread, so an older report is always sorted before a newer one.
-While a version is unread,
-the version the task kept before is an earlier report's:
-it owes no review,
-on the wake or in the crew status,
-and the wake says that the app has not read the report's own version yet (`versionUnread`).
+The version an earlier report left goes as a new read starts, so neither the wake nor the crew status asks for its review.
+While a version is unread, the wake says that the app has not read the report's own version yet (`versionUnread`).
 Once a read past the 60 seconds ends, the last sort that waited for it runs once more, without another report, when the task then owes a review.
 A task closed by then, or a read that a newer report replaced, is not sorted again.
 An open review does not wait for this read: the host reads the branch itself when it returns the report (`Reviews.returnToReview`).
