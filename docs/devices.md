@@ -641,6 +641,7 @@ The owner turns on that computer's SSH server, then types the address and, when 
 The look also reads whether the account may install software (`sudo -n true`) and the installed `infinitary` version.
 Where sudo says it needs the password, in classic sudo's "a password is required" or sudo-rs's "interactive authentication is required" (`SUDO_ASKS_PASSWORD_CASE`, `src/core/devices/ubuntuPackage.ts`), the account may install once it gives its password; any other answer means it may not, such as sudo-rs's "I'm sorry … I'm afraid I can't do that" to an account it lets run nothing.
 An account that may not is refused as `cannot-install`, unless the package already matches this computer's version, in which case no password is asked.
+An update first offers a refusal or a password question to the computer's own updater (`handOver`; below, "Updating").
 This computer gets the deb for its own version from the tap, checks it, and sends it to root there in one session that also installs it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`; `STAGE_AS_ROOT`).
 That session gives sudo the password first, when one is needed, and sends the deb only once sudo let root's step run and the computer still needs it, so no byte of it is ever read as a password; sudo asking again, known by the app's own prompt in any language, ends the session with nothing sent.
 The send and the install each have the time limit.
@@ -836,7 +837,7 @@ It is tried once per gap while this Mac runs, never again for a reconnect on the
 Every computer this Mac can update with nothing asked of the captain is updated this way (`deviceUpdatesItself`, `src/shared/deviceUpdateNudge.ts`), whether over the connection or over Remote Login with the captain's own SSH key.
 It never takes a joined Ubuntu package worker's package route (below, "Updating"): that route is the captain's click alone.
 So a joined Linux computer whose hello says it keeps no copy of its own (`systemPackage`), and an older joined Linux computer whose hello predates saying so either way (`systemPackage: "maybe"`), are never updated by itself: each gets the card at once, with nothing saved or asked there.
-A Linux computer added by its address is updated by itself over Remote Login as before.
+A Linux computer added by its address is updated by itself over Remote Login, or by its own updater where its account may install nothing else (below, "Updating").
 A joined Ubuntu or Fedora package computer whose account may run its package's own updater with no password (`docs/linux-packages.md`, "Updates with no password") says neither `systemPackage` nor `canKeepCopy` in its hello (`HomeLink`'s `updatesItself`), so it is updated by itself over the connection like any computer that keeps its own copy: its update order runs `sudo -n` with that updater and this Mac's own version, which this Mac's welcome names (`appVersion`, a run from source's included), on that version's channel, and answers `{ restarts }` as a kept copy's update does (`src/core/helper/packageSelfUpdate.ts`).
 So it only catches up with this Mac, which itself updates only on the captain's click, and never installs a version of its own choosing.
 The updater installs that version from its own published release files even once a newer one is published, so a computer that missed this Mac's update catches up to it; a version the release source does not publish is refused with what the updater said, and the computer gets the card.
@@ -2096,6 +2097,7 @@ Try again (`inf:devices:try-again`) tries one computer, or every stopped one whe
 
 **One operation at a time.**
 Setting a computer up, updating it, finding it again and changing its address each hold its connection (`SshConnections.hold`): the connection ends first - an update's only just before anything there is replaced (above) - nothing is tried while the operation runs, and it is made again after.
+An update that hands over to the computer's own updater leaves the connection up (`leaveUp`), since that updater's order goes over it.
 A computer a command added has no connection until finding it again gives it one, so a connection pairing asks for while its computer is held waits for that operation too, and the controller there never reads a grant the join has yet to move.
 A computer that joins during a setup is not tried until the setup is done, so the controller never finds a folder the join has yet to write.
 
@@ -2136,6 +2138,9 @@ One that takes no work is still connected, so it reads "seen just now" and "no n
 A computer whose administrator policy, as it said it, keeps it on stable releases is sent no alpha: the update is refused before anything is sent, naming its organization, and the computer refuses one itself when a home that did not check sends it (`docs/managed-policy.md`, "The update channel").
 
 - **Added by its address**: over Remote Login, as above ("Adding a computer by its address", "Updating").
+  Where Remote Login would refuse the account of an Ubuntu computer or ask its password, and that computer's hello says its own updater runs with no password (`packageUpdatesItself`, `src/core/devices/systemPackage.ts`), its update goes over the connection instead, before anything is said, saved or sent.
+  Classic sudo answers `sudo -n true` for an account that may run only the updater with "a password is required", the same words as for one that may install anything, so the hello decides and never sudo's words.
+  Remote Login keeps an update where root needs no password, where the captain typed one, where the computer is not connected, and where it runs a newer version than this computer, which its updater never replaces.
 - **Joined Linux worker**: the hello determines the update route.
   - *Can keep a first copy* (`canKeepCopy`, `package-kept-copy`): the home sends its AppImage by itself.
     The Ubuntu package fallback needs a click in Devices.

@@ -121,29 +121,29 @@ describe("a joined Linux computer on its system package", () => {
   });
 });
 
+/** `refuses` is what the updater says when its run fails, as a refused or failed root run does. */
+function rootUpdater(allowed: boolean, refuses?: string) {
+  const ran: [string, string][] = [];
+  const updater: RootUpdater = {
+    ships: () => true,
+    allowed: async () => allowed,
+    allow: async () => {},
+    turnOff: async () => {},
+    run: async (channel, version) => {
+      ran.push([channel, version]);
+      if (refuses) throw new Error(refuses);
+      return version;
+    },
+  };
+  return { updater, ran };
+}
+
 // INF-12012 (INF-12006's approved allowed-once route, part C): a package whose
 // own updater the person allowed once updates by itself, with no password and
 // no card; without that yes it stays the card's, as above. The captain's rule
 // for every update: the home updates first, on a click, and every other
 // computer catches up to the home's version, never one of its own choosing.
 describe("a joined Ubuntu package computer whose updates need no password", () => {
-  /** `refuses` is what the updater says when its run fails, as a refused or failed root run does. */
-  function rootUpdater(allowed: boolean, refuses?: string) {
-    const ran: [string, string][] = [];
-    const updater: RootUpdater = {
-      ships: () => true,
-      allowed: async () => allowed,
-      allow: async () => {},
-      turnOff: async () => {},
-      run: async (channel, version) => {
-        ran.push([channel, version]);
-        if (refuses) throw new Error(refuses);
-        return version;
-      },
-    };
-    return { updater, ran };
-  }
-
   /** The new version starts, so the home's nudge settles before the world goes. */
   async function restarted(
     at: Awaited<ReturnType<typeof world>>,
@@ -280,6 +280,58 @@ describe("a Linux computer added by its address", () => {
     await expect.poll(() => at.nudged.updates).toEqual([at.deviceId]);
     expect(at.overRemoteLogin).toEqual([at.deviceId]);
     expect(at.view()?.systemPackage).toBeUndefined();
+  });
+
+  /** Its account may not install over Remote Login, which hands the update over or refuses it. */
+  async function accountWithoutRoot(app: string, root: ReturnType<typeof rootUpdater>) {
+    const refused = new RemoteLoginRefusedError("cannot-install", ["It cannot install.", "Ask."]);
+    const at = await world({
+      fromAnotherMac: true,
+      inDataFolder: true,
+      remoteLogin: "sam@box.local",
+      updateByAddress: async (_, asked) => {
+        asked?.handOver?.();
+        throw refused;
+      },
+    });
+    const run = at.start({
+      appVersion: app,
+      systemPackage: true,
+      system: LINUX,
+      rootUpdater: root.updater,
+    });
+    await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("remote-login");
+    return { at, run, refused };
+  }
+
+  it("runs its own updater over the connection when its account may install nothing else", async () => {
+    const root = rootUpdater(true);
+    const { at, run } = await accountWithoutRoot("0.1.20", root);
+    const updating = at.computers.update(at.deviceId);
+    expect(await run.ended).toBe("updated");
+    at.start({
+      appVersion: HOME_APP,
+      systemPackage: true,
+      system: LINUX,
+      rootUpdater: root.updater,
+    });
+    expect(await updating).toMatchObject({ inReach: true, workVersion: HOME_APP });
+    expect(root.ran).toEqual([["stable", HOME_APP]]);
+    expect(at.said.filter((event) => event.tone === "warn")).toEqual([]);
+    const announcedAgain = at.said.filter((event) => event.said?.m === "remoteLoginUpdating");
+    expect(announcedAgain).toEqual([]);
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+  });
+
+  it.each([
+    ["its updater asks for a password", "0.1.20", false],
+    ["it runs a newer version, which its updater never replaces", "0.1.30", true],
+  ] as const)("keeps Remote Login's refusal when %s", async (_, app, allowed) => {
+    const root = rootUpdater(allowed);
+    const { at, refused } = await accountWithoutRoot(app, root);
+    await expect(at.computers.update(at.deviceId)).rejects.toBe(refused);
+    expect(root.ran).toEqual([]);
+    expect(at.crew).toEqual([]);
   });
 });
 

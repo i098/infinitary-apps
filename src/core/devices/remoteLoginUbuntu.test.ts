@@ -386,7 +386,11 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(readdirSync(record)).not.toContain("installed.deb");
     writeInstalled(them.work, { app: null, service: null });
     const sentBefore = wholeSent();
-    expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
+    const handOver = vi.fn();
+    expect(await at.remote.update(grant.deviceId, { ...confirmed, handOver })).toMatchObject({
+      id: grant.deviceId,
+    });
+    expect(handOver).not.toHaveBeenCalled();
     expect(installedWhenSaved).toEqual([false]);
     // The save there is asked again over the connection while the package moves, so it ends only
     // once the package arrived; the package replaces the program the controller there runs from,
@@ -634,6 +638,37 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
     expect(worker.installedWhenSaved).toEqual([false, false]);
   });
+
+  it.each([
+    ["a password is required", { asks: "password" }],
+    ["I'm sorry builder. I'm afraid I can't do that", { refusal: "cannot-install" }],
+  ])(
+    "hands an update over before it says or asks anything when sudo says %s",
+    async (words, otherwise) => {
+      const worker = await joinedWorker("hand-over");
+      const { at, grant, record, there, refusedSince, cuts } = worker;
+      const confirmed = await worker.confirm();
+      writeFileSync(there.sudo, `#!/bin/sh\necho ${shellWord(`sudo: ${words}`)} >&2\nexit 1\n`);
+      const heard = at.said.length;
+      const ended = cuts.length;
+      const handedOver = new Error("Its own updater takes it.");
+      const handOver = () => {
+        throw handedOver;
+      };
+      await expect(at.remote.update(grant.deviceId, { ...confirmed, handOver })).rejects.toBe(
+        handedOver,
+      );
+      expect(refusedSince(heard)).toEqual([]);
+      expect(cuts.length).toBe(ended);
+      const kept = await at.remote
+        .update(grant.deviceId, { ...confirmed, handOver: () => {} })
+        .catch((error: unknown) => error);
+      expect(kept).toMatchObject(otherwise);
+      expect(cuts.length).toBe(ended + 1);
+      expect(worker.pause).not.toHaveBeenCalled();
+      expect(readdirSync(record)).not.toContain("installed.deb");
+    },
+  );
 
   it("says what the installer answered on a joined Ubuntu worker brought to this Mac's version once it ran, and that its work stops at logout", async () => {
     const worker = await joinedWorker("installer-ran");

@@ -102,7 +102,11 @@ export class ComputerConnectionUpdates {
    */
   async updateOverConnection(
     device: DeviceView,
-    { fallback, packageWorker }: { fallback: boolean; packageWorker: boolean },
+    {
+      fallback,
+      packageWorker,
+      announced,
+    }: { fallback: boolean; packageWorker: boolean; announced?: boolean },
   ): Promise<DeviceView | "package-address"> {
     const { work } = this.options;
     const label = deviceLabel(device);
@@ -208,7 +212,7 @@ export class ComputerConnectionUpdates {
         }
         if (!eligible) return fallback ? "package-address" : packageMissing();
       }
-      say("updating", remoteLoginSaid.updating(device));
+      if (!announced) say("updating", remoteLoginSaid.updating(device));
       // Its crew's work is saved before anything there stops, and carries on after; from its pause it reads updating.
       this.host.follow(device.id);
       followed = true;

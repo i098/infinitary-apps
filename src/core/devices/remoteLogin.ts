@@ -167,7 +167,7 @@ export type RemoteLoginOptions = {
     hold: <T>(
       deviceId: string,
       operation: (cut: () => Promise<void>) => Promise<T>,
-      how?: { keepUp?: boolean },
+      how?: { keepUp?: boolean; leaveUp?: () => boolean },
     ) => Promise<T>;
     settingUp: <T>(operation: () => Promise<T>) => Promise<T>;
   };
@@ -512,6 +512,12 @@ export class RemoteLogin {
     const oneTime = !device.remoteLogin && options.address !== undefined;
     const address = device.remoteLogin ?? parseRemoteLoginAddress(options.address ?? "");
     if (!address) throw new Error(`${deviceLabel(device)} could not be reached at that address.`);
+    let handedOver = false;
+    const handOver = () => {
+      handedOver = true;
+      options.handOver?.();
+      handedOver = false;
+    };
     return this.once(deviceId, deviceLabel(device), () =>
       this.holding(
         deviceId,
@@ -532,7 +538,7 @@ export class RemoteLogin {
             clearInterval(still);
             await cut();
           };
-          const steps = { ...options, pause, replacing };
+          const steps = { ...options, pause, replacing, handOver };
           try {
             // A joined computer brought to this Mac's version meanwhile is told
             // no refusal or question its update no longer needs.
@@ -785,7 +791,7 @@ export class RemoteLogin {
             clearInterval(still);
           }
         },
-        { keepUp: true },
+        { keepUp: true, leaveUp: () => handedOver },
       ),
     );
   }
@@ -1281,7 +1287,7 @@ export class RemoteLogin {
   private holding<T>(
     deviceId: string,
     operation: (cut: () => Promise<void>) => Promise<T>,
-    how?: { keepUp?: boolean },
+    how?: { keepUp?: boolean; leaveUp?: () => boolean },
   ): Promise<T> {
     return this.options.connections
       ? this.options.connections.hold(deviceId, operation, how)

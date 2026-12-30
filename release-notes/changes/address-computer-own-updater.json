@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "address-computer-own-updater",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Linux computer you added by its address updates with its own updater",
+      "body": "When you turned on updates with no password on an Ubuntu computer you added by its address, updating it from your first mate's computer could still ask for a password or say its account cannot install software. It now updates with that permission, and asks for nothing.",
+      "noPicture": "Nothing new shows on screen: the update finishes where it used to ask for a password or stop.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -8,11 +8,12 @@ import type { ComputersOptions, DeviceUpdateEvent } from "./computersOptions";
 export type WorkSave = "saved" | "later";
 
 /**
- * Nothing there was replaced once its crew's work was saved: Update later
- * let it go, or it already ran this Mac's version (`caught-up`).
+ * Nothing there was replaced: Update later let it go once its crew's work was
+ * saved, it already ran this Mac's version (`caught-up`), or its own updater
+ * takes the update over the connection instead (`updates-itself`).
  */
 export class UpdateLetGo extends Error {
-  constructor(readonly why: "later" | "caught-up") {
+  constructor(readonly why: "later" | "caught-up" | "updates-itself") {
     // i18n-exempt: an internal signal the update route catches, never shown; its feed line is the catalog's.
     super("The update was let go before anything was replaced.");
     this.name = "UpdateLetGo";

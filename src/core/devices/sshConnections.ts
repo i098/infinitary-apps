@@ -336,12 +336,13 @@ export class SshConnections {
    * already ended could not ask. It ends after the operation if the operation
    * never called `cut`, so an update refused early still starts its
    * connection again, and a computer that stopped answering reads so until
-   * it answers.
+   * it answers. It stays up after an operation that never called `cut` when
+   * `leaveUp` answers true: another route takes the update over it.
    */
   async hold<T>(
     deviceId: string,
     operation: (cut: () => Promise<void>) => Promise<T>,
-    how: { keepUp?: boolean } = {},
+    how: { keepUp?: boolean; leaveUp?: () => boolean } = {},
   ): Promise<T> {
     const before = this.holds.get(deviceId) ?? Promise.resolve();
     let release: () => void = () => {};
@@ -368,7 +369,7 @@ export class SshConnections {
       if (!how.keepUp) await cut();
       return await operation(cut);
     } finally {
-      await cut();
+      if (cutting || !how.leaveUp?.()) await cut();
       // The line it held, or one the operation made - a computer found again
       // that reaches this Mac over its SSH from now on.
       const after = this.lines.get(deviceId);

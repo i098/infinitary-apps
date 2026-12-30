@@ -26,6 +26,15 @@ export function systemPackageOf(
   return undefined;
 }
 
+export function packageUpdatesItself(device: DeviceView, version: WorkDeviceVersion): boolean {
+  return (
+    device.system === "linux" &&
+    listsChange(version.changes, SYSTEM_PACKAGE_HELLO) &&
+    !version.systemPackage &&
+    !version.keepsOwnCopy
+  );
+}
+
 /** Its list entry's `systemPackage`, present only when it has one. */
 export function systemPackageFact(
   device: DeviceView,

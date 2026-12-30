@@ -621,6 +621,24 @@ describe.runIf(SSH_SERVER_AVAILABLE)(
       await vi.waitFor(() => expect(at.forwards()).toBe(2), { timeout: 10_000 });
     });
 
+    it("leaves a connection up for the route an operation handed over to, unless it was cut", async () => {
+      const sshd = await server();
+      const them = otherUser();
+      const at = await home(sshd.ssh({ remote: them.env }));
+      at.start();
+      const device = await addChecked(at.remote, sshd.address);
+      await vi.waitFor(() => expect(at.up()).toBe(true), { timeout: 10_000 });
+      await vi.waitFor(() => expect(at.forwards()).toBe(1), { timeout: 10_000 });
+      const how = { keepUp: true, leaveUp: () => true };
+      const before = at.record();
+      await at.connections.hold(device.id, async () => {}, how);
+      expect(at.up()).toBe(true);
+      expect(at.record().slice(before.length)).not.toContain("connect ended");
+      await at.connections.hold(device.id, (cut) => cut(), how);
+      await vi.waitFor(() => expect(at.forwards()).toBe(2), { timeout: 10_000 });
+      expect(at.record().slice(before.length)).toContain("connect ended");
+    });
+
     it("after an operation, a computer that cannot be reached reads reconnecting, not connecting for good", async () => {
       const sshd = await server();
       const them = otherUser();

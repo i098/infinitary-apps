@@ -214,7 +214,7 @@ export function connectionCuts(seen: () => string): {
         try {
           return await operation(end);
         } finally {
-          await end();
+          if (!how.leaveUp?.()) await end();
         }
       },
       settingUp: (operation) => operation(),
