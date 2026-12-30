@@ -440,8 +440,9 @@ export class Computers {
    * home run from source has that computer build its commit over the
    * connection, whichever way it was added, unless the order names an
    * address. Otherwise it goes over Remote Login for one added by its
-   * address or one explicitly supplied, unless its account may run only its
-   * own updater (`packageUpdatesItself`), else over the connection: first for
+   * address or one explicitly supplied, unless its own updater is all its
+   * account may run with no password (`packageUpdatesItself`) and does not
+   * fail, else over the connection: first for
    * a computer whose work may keep a copy, with an opt-in package fallback
    * if no copy changed, and straight to that fallback, with nothing saved,
    * for one whose work said it keeps none. Answers it on the list
@@ -536,14 +537,19 @@ export class Computers {
       const back = oneTime ? this.updates.backOnThisVersion(device, true) : null;
       this.updating.add(deviceId);
       try {
+        const steps = { ...options, pause, stillNeeded, stillSaving };
         let updated: Awaited<ReturnType<typeof update>>;
         try {
-          updated = await update(deviceId, {
-            ...options,
-            pause,
-            stillNeeded,
-            stillSaving,
-            handOver,
+          updated = await update(deviceId, { ...steps, handOver }).catch(async (caught) => {
+            if (!(caught instanceof UpdateLetGo) || caught.why !== "updates-itself") throw caught;
+            const answer = await this.updates.updateOverConnection(device, {
+              fallback: true,
+              packageWorker: true,
+              handedOver: true,
+            });
+            if (answer !== "package-address") return answer;
+            this.updating.add(deviceId);
+            return update(deviceId, steps);
           });
         } catch (caught) {
           // What an install there said stays said; its address and password need no retry now.
@@ -551,14 +557,6 @@ export class Computers {
             return this.updates.ranThisVersion(device);
           if (!(caught instanceof UpdateLetGo)) throw caught;
           if (caught.why === "caught-up") return this.updates.ranThisVersion(device);
-          if (caught.why === "updates-itself") {
-            const answer = await this.updates.updateOverConnection(device, {
-              fallback: false,
-              packageWorker: true,
-              announced: true,
-            });
-            return answer === "package-address" ? { asks: answer } : answer;
-          }
           this.workSaves.sayLetGo(device);
           return this.viewOf(deviceId) ?? device;
         }

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaidMarks } from "@shared/i18n/said";
-import { remoteLoginWords } from "@shared/remoteLogin";
+import { type RemoteLoginPasswordQuestion, remoteLoginWords } from "@shared/remoteLogin";
 import { type UpdateDownload, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
@@ -12,7 +12,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import * as platform from "../platform";
-import { createManagedPolicy } from "../policy/managedPolicy";
+import { createManagedPolicy, type ManagedPolicyOwner } from "../policy/managedPolicy";
 import type { RootUpdater } from "../update/rootUpdater";
 import { readUpdateMarker } from "../update/updateChannels";
 import { rememberUpdateChannel } from "../update/updateDownload";
@@ -282,15 +282,29 @@ describe("a Linux computer added by its address", () => {
     expect(at.view()?.systemPackage).toBeUndefined();
   });
 
-  async function accountWithoutRoot(app: string, root: ReturnType<typeof rootUpdater>) {
-    const refused = new RemoteLoginRefusedError("cannot-install", ["It cannot install.", "Ask."]);
+  async function addedByAddress(
+    root: ReturnType<typeof rootUpdater>,
+    {
+      app = "0.1.20",
+      otherwise,
+      managedPolicy,
+    }: {
+      app?: string;
+      otherwise: () => Promise<RemoteLoginPasswordQuestion>;
+      managedPolicy?: ManagedPolicyOwner;
+    },
+  ) {
+    const tries: ("handed over" | "remote login")[] = [];
+    const prepare = vi.fn(async () => "no-build" as const);
     const at = await world({
       fromAnotherMac: true,
       inDataFolder: true,
       remoteLogin: "sam@box.local",
+      prepare,
       updateByAddress: async (_, asked) => {
+        tries.push(asked?.handOver ? "handed over" : "remote login");
         asked?.handOver?.();
-        throw refused;
+        return otherwise();
       },
     });
     const run = at.start({
@@ -298,14 +312,20 @@ describe("a Linux computer added by its address", () => {
       systemPackage: true,
       system: LINUX,
       rootUpdater: root.updater,
+      ...(managedPolicy ? { managedPolicy } : {}),
     });
     await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("remote-login");
-    return { at, run, refused };
+    return { at, run, tries, prepare };
   }
 
-  it("runs its own updater over the connection when its account may install nothing else", async () => {
+  const refused = new RemoteLoginRefusedError("cannot-install", ["It cannot install.", "Ask."]);
+  const refuses = () => Promise.reject(refused);
+  const question = { asks: "password", for: "update", address: "sam@box.local" } as const;
+  const asks = () => Promise.resolve(question);
+
+  it("runs its own updater over the connection, with no copy got here, when its account may install nothing else", async () => {
     const root = rootUpdater(true);
-    const { at, run } = await accountWithoutRoot("0.1.20", root);
+    const { at, run, tries, prepare } = await addedByAddress(root, { otherwise: refuses });
     const updating = at.computers.update(at.deviceId);
     expect(await run.ended).toBe("updated");
     at.start({
@@ -316,10 +336,46 @@ describe("a Linux computer added by its address", () => {
     });
     expect(await updating).toMatchObject({ inReach: true, workVersion: HOME_APP });
     expect(root.ran).toEqual([["stable", HOME_APP]]);
+    expect(tries).toEqual(["handed over"]);
+    expect(prepare).not.toHaveBeenCalled();
     expect(at.said.filter((event) => event.tone === "warn")).toEqual([]);
     const announcedAgain = at.said.filter((event) => event.said?.m === "remoteLoginUpdating");
     expect(announcedAgain).toEqual([]);
     expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+  });
+
+  it("keeps Remote Login's password question when its hello said it does not update itself", async () => {
+    const root = rootUpdater(false);
+    const { at, tries } = await addedByAddress(root, { otherwise: asks });
+    expect(await at.computers.update(at.deviceId)).toEqual(question);
+    expect(tries).toEqual(["handed over"]);
+    expect(root.ran).toEqual([]);
+  });
+
+  it("goes back to Remote Login's password question when its updater fails", async () => {
+    const root = rootUpdater(true, "The release source could not be read.");
+    const { at, tries } = await addedByAddress(root, { otherwise: asks });
+    expect(await at.computers.update(at.deviceId)).toEqual(question);
+    expect(root.ran).toEqual([["stable", HOME_APP]]);
+    expect(tries).toEqual(["handed over", "remote login"]);
+    expect(at.said.filter((event) => event.tone === "warn")).toEqual([]);
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+  });
+
+  it("does not go back to Remote Login when the computer is lost while its updater runs", async () => {
+    const root = rootUpdater(true);
+    const running = deferred<string>();
+    root.updater.run = async (channel, version) => {
+      root.ran.push([channel, version]);
+      return running.promise;
+    };
+    const { at, tries } = await addedByAddress(root, { otherwise: asks });
+    const updating = at.computers.update(at.deviceId).catch((error: unknown) => error);
+    await expect.poll(() => root.ran.length).toBe(1);
+    await at.drop();
+    expect(await updating).toMatchObject({ refusal: "out-of-reach" });
+    expect(tries).toEqual(["handed over"]);
+    running.reject(new Error("The test ended."));
   });
 
   it.each([
@@ -327,10 +383,24 @@ describe("a Linux computer added by its address", () => {
     ["it runs a newer version, which its updater never replaces", "0.1.30", true],
   ] as const)("keeps Remote Login's refusal when %s", async (_, app, allowed) => {
     const root = rootUpdater(allowed);
-    const { at, refused } = await accountWithoutRoot(app, root);
+    const { at } = await addedByAddress(root, { app, otherwise: refuses });
     await expect(at.computers.update(at.deviceId)).rejects.toBe(refused);
     expect(root.ran).toEqual([]);
     expect(at.crew).toEqual([]);
+  });
+
+  it("says the person there is asked for a yes, and goes back to no Remote Login, where its policy asks for one", async () => {
+    const policyDir = scratchDir("package-worker-yes-");
+    writeFileSync(join(policyDir, "managed-policy.json"), '{"requireLocalApproval":true}');
+    const managedPolicy = await createManagedPolicy({ standIns: { policyDir } });
+    stops.push(() => managedPolicy.stop());
+    const root = rootUpdater(true);
+    const { at, tries } = await addedByAddress(root, { otherwise: asks, managedPolicy });
+    const lines = remoteLoginWords.localYes("Mac mini", "waiting");
+    await expect(at.computers.update(at.deviceId)).rejects.toMatchObject({ lines });
+    expect(at.feed()).toEqual(lines);
+    expect(root.ran).toEqual([]);
+    expect(tries).toEqual(["handed over"]);
   });
 });
 

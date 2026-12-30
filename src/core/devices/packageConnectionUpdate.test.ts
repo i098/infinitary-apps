@@ -23,6 +23,7 @@ import {
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { installPackageHere, packageKindHere } from "../helper/packageInstall";
 import * as platform from "../platform";
+import { createManagedPolicy, type ManagedPolicyOwner } from "../policy/managedPolicy";
 import { PACKAGE_TYPE_FILE } from "../update/linuxInstall";
 import * as dial from "./dial";
 import { RemoteLoginRefusedError } from "./remoteLogin";
@@ -86,6 +87,7 @@ async function ubuntuComputer(
     /** The crew's save there, and the home's timers, in place of the world's. */
     pauseTasks?: NonNullable<Parameters<typeof world>[0]>["pauseTasks"];
     schedule?: NonNullable<Parameters<typeof world>[0]>["schedule"];
+    managedPolicy?: ManagedPolicyOwner;
   } = {},
 ) {
   vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
@@ -128,6 +130,7 @@ async function ubuntuComputer(
         systemPackage: true,
         packageKind: options.packageKind === undefined ? "deb" : options.packageKind,
         sudo: there.sudo,
+        ...(options.managedPolicy ? { managedPolicy: options.managedPolicy } : {}),
         ...(options.changes ? { changes: options.changes } : {}),
       },
       background,
@@ -217,6 +220,23 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(cuts).toEqual([true]);
     expect(there.installed()).toEqual(bytes);
     expect(at.work.version(at.deviceId)?.app).toBe(HOME_APP);
+  });
+
+  it("says the person there is asked for a yes when its policy holds the install for one", async () => {
+    const policyDir = scratchDir("package-order-yes-");
+    writeFileSync(join(policyDir, "managed-policy.json"), '{"requireLocalApproval":true}');
+    const managedPolicy = await createManagedPolicy({ standIns: { policyDir } });
+    stops.push(() => managedPolicy.stop());
+    const { at, there } = await ubuntuComputer("password", { managedPolicy });
+    const lines = remoteLoginWords.localYes("Mac mini", "waiting");
+    const answer = at.computers.update(at.deviceId, {
+      password: PASSWORD,
+      packageFallback: true,
+      connection: true,
+    });
+    await expect(answer).rejects.toMatchObject({ lines });
+    expect(at.feed().slice(-2)).toEqual(lines);
+    expect(there.asked()).toBe("");
   });
 
   it("asks the password again when sudo did not take it, and installs nothing", async () => {

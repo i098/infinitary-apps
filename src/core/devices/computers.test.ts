@@ -10,6 +10,7 @@ import {
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
 import { PROTOCOL_VERSION } from "@shared/ipc";
+import { remoteLoginWords } from "@shared/remoteLogin";
 import { WORK_REACH_GRACE_MS, WORK_SETUP_LIVE } from "@shared/workSetup";
 import {
   UPDATE_SAVE_LIMIT_MS,
@@ -28,6 +29,7 @@ import { diagnosticsLines } from "../feedback/diagnostics";
 import { startHomeFeedback } from "../feedback/feedbackHost";
 import { guardMatches } from "../feedback/guard";
 import { foldProof } from "../helper/fromWindow";
+import { LocalYesRefusal } from "../policy/localYes";
 import { seedTask } from "../tasks/seedTask";
 import type { TaskService } from "../tasks/taskService";
 import { seedProject } from "../workspace/seedProject";
@@ -1014,6 +1016,20 @@ describe("matching a computer to this Mac's source", () => {
       m.devicesSourceFailedInstall({ device: "Mac mini" }),
       m.devicesSourceKeepsVersion(),
     ]);
+  });
+
+  it("says the person there is asked for a yes when its policy holds the build for one", async () => {
+    const { connection, computers, deviceId, lines } = sourceHome();
+    connection.tellVersion(deviceId, hello({ commit: OTHER }));
+    connection.link.ask = async (_deviceId, channel) => {
+      if (channel !== WORK_SOURCE_ORDER) return { received: 0, state: "idle" };
+      throw new LocalYesRefusal({ kind: "local-yes", state: "refused", computer: "Mac mini" });
+    };
+    const words = remoteLoginWords.localYes("Mac mini", "refused");
+    await expect(computers.update(deviceId)).rejects.toMatchObject({ lines: words });
+    expect(lines.filter((line) => line.stage === "refused").map((line) => line.text)).toEqual(
+      words,
+    );
   });
 
   // The captain's pick covers an update the home starts by itself: a match

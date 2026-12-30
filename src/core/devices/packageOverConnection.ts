@@ -18,6 +18,7 @@ import { PACKAGE_INSTALL_ORDER } from "../connection/cardCompatibility";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
 import { listsChange } from "../connection/contractChanges";
 import type { WorkDevices } from "../placed/workDevices";
+import { localYesRefusalOf } from "../policy/localYes";
 import { copyCount } from "./appArchive";
 import type { DeviceUpdateEvent } from "./computersOptions";
 import type { WorkSave } from "./computerWorkSaves";
@@ -170,6 +171,8 @@ export async function installPackageOverConnection(
         console.warn(
           `[devices] could not install the package on ${label}: ${caught instanceof Error ? caught.name : typeof caught}`,
         );
+        const yes = localYesRefusalOf(caught)?.refusal;
+        if (yes) return host.refused("failed", remoteLoginSaid.localYes(label, yes.state));
         return refuse("failed");
       }
       // The order is never sent again with this password: back on its old

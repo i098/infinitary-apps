@@ -32,6 +32,7 @@ import {
   type WorkUpdateAnswer,
 } from "@shared/workUpdate";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
+import { localYesRefusalOf } from "../policy/localYes";
 import { copyCount } from "./appArchive";
 import type { ComputersOptions, DeviceUpdateEvent } from "./computersOptions";
 import {
@@ -105,8 +106,8 @@ export class ComputerConnectionUpdates {
     {
       fallback,
       packageWorker,
-      announced,
-    }: { fallback: boolean; packageWorker: boolean; announced?: boolean },
+      handedOver,
+    }: { fallback: boolean; packageWorker: boolean; handedOver?: boolean },
   ): Promise<DeviceView | "package-address"> {
     const { work } = this.options;
     const label = deviceLabel(device);
@@ -212,7 +213,7 @@ export class ComputerConnectionUpdates {
         }
         if (!eligible) return fallback ? "package-address" : packageMissing();
       }
-      if (!announced) say("updating", remoteLoginSaid.updating(device));
+      if (!handedOver) say("updating", remoteLoginSaid.updating(device));
       // Its crew's work is saved before anything there stops, and carries on after; from its pause it reads updating.
       this.host.follow(device.id);
       followed = true;
@@ -299,7 +300,10 @@ export class ComputerConnectionUpdates {
           counted();
           console.warn(`[devices] could not update ${label}:`, caught);
           if (this.runsThisVersion(device)) return this.ranThisVersion(device);
-          return refuse(caught instanceof DeviceOutOfReachError ? "out-of-reach" : "failed");
+          if (caught instanceof DeviceOutOfReachError) return refuse("out-of-reach");
+          const yes = localYesRefusalOf(caught)?.refusal;
+          if (yes) return refused("failed", remoteLoginSaid.localYes(label, yes.state));
+          return handedOver ? "package-address" : refuse("failed");
         }
         counted();
       }
@@ -450,11 +454,15 @@ export class ComputerConnectionUpdates {
         console.warn(`[devices] could not build ${label}'s source:`, caught);
         // A connection that dropped while it built is followed by its return.
         if (caught instanceof DeviceOutOfReachError) answer = { updating: true };
-        else
+        else {
+          const yes = localYesRefusalOf(caught)?.refusal;
           return refused(
             "failed",
-            remoteLoginSaid.refused("failed", { address: label, name: label, doing: "update" }),
+            yes
+              ? remoteLoginSaid.localYes(label, yes.state)
+              : remoteLoginSaid.refused("failed", { address: label, name: label, doing: "update" }),
           );
+        }
       } finally {
         settled = true;
         clearTimeout(asking);
