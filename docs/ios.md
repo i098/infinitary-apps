@@ -59,7 +59,7 @@ The home paces what it sends and pings after every piece (`docs/connection.md`, 
 The phone cannot see a message still arriving,
 so its hello lists `frame-parts` and the home sends it any frame longer than one piece as parts,
 each a whole message the phone hears as it arrives,
-with only a call's frames between them (`PhoneParts`;
+with only a call's frames and card pictures between them (`PhoneParts`;
 `docs/connection.md`,
 "Pacing and liveness"):
 an answer that takes minutes to arrive,

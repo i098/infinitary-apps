@@ -717,6 +717,51 @@ describe("a call's frame between parts", () => {
   });
 });
 
+// Issue #2934: a card's pictures waited behind the whole task board, 1.4 MB at the 340 KB/s one phone measured.
+describe("a card's pictures while a long board goes", () => {
+  const BOARD = 1_462_043;
+  const PICTURE = 162_000;
+
+  function opened(rate: number, pictures: number) {
+    const link = linked({ pieceBytes: 4 * 1024, rate, trip: 80 });
+    link.out.parts = true;
+    link.out.longestPart = PHONE_PART_BYTES;
+    link.out.callsBetween = true;
+    const cameWhole = () => link.arrived.filter(({ bytes }) => bytes === PICTURE + 1);
+    let beforeTheBoardEnded = 0;
+    const board = push(1, "inf:tasks", BOARD);
+    link.out.send(
+      board.text,
+      () => {
+        beforeTheBoardEnded = cameWhole().length;
+      },
+      board.about,
+    );
+    for (let n = 0; n < pictures; n++) link.out.send("p".repeat(PICTURE), undefined, "picture");
+    while (link.out.waiting > 0) link.tick();
+    return { link, cameWhole, beforeTheBoardEnded };
+  }
+
+  it("arrive before the board ends, the first within 1.5 s", () => {
+    const { cameWhole, beforeTheBoardEnded } = opened(340, 5);
+    expect(beforeTheBoardEnded).toBe(5);
+    expect(cameWhole()[0]?.at).toBeLessThan(1_500);
+  });
+
+  it("hold the board back by no more than its own length", () => {
+    const { beforeTheBoardEnded } = opened(340, 20);
+    expect(beforeTheBoardEnded).toBe(Math.floor(BOARD / PICTURE));
+  });
+
+  it("keep their place in parts on a link too slow to carry one within a second", () => {
+    const { link, cameWhole } = opened(100, 5);
+    expect(cameWhole()).toEqual([]);
+    expect(Math.max(...link.arrived.map(({ bytes }) => bytes))).toBeLessThanOrEqual(
+      PHONE_PART_BYTES,
+    );
+  });
+});
+
 /**
  * INF-10325's part E, checked over every sequence of up to `STEPS` of these
  * on the real outbox: pushes reach each device in their numbered order, a
@@ -730,7 +775,7 @@ describe("a call's frame between parts", () => {
  * device that reads a call's frame between parts, nothing is written between
  * sending one and its message but the call's own earlier frames, frames sent
  * before it with nothing said of them, which it never passes, and what was
- * sent before the last of those.
+ * sent before the last of those. A card picture passes neither, wherever it goes.
  */
 describe("the outbox's order over every sequence of sends and answers", () => {
   const STEPS = 4;
@@ -765,6 +810,13 @@ describe("the outbox's order over every sequence of sends and answers", () => {
     { kind: "wait" },
     { kind: "last" },
   ];
+  const PICTURE_STEP_KINDS: Step[] = [
+    { kind: "frame", about: "picture", bytes: 10 },
+    { kind: "frame", about: "picture", bytes: 150 },
+    ...CALL_STEP_KINDS.filter(
+      (step) => !(step.kind === "frame" && step.about !== undefined && step.bytes === 10),
+    ),
+  ];
   const WHOLE: Record<string, string[]> = {
     "inf:cards": ["inf:cards"],
     "inf:tasks": ["inf:tasks", "inf:tasks:delta"],
@@ -772,6 +824,8 @@ describe("the outbox's order over every sequence of sends and answers", () => {
 
   // A phone's longest part here: more than a piece at first, less than one once answers grow the window past 160 B.
   const PHONE_PART = 40;
+
+  let picturesBetween = 0;
 
   /** Which frame each piece written belongs to, as the text a device that reads parts makes of it. */
   function frameOfEachPiece(socket: Recorded): (string | undefined)[] {
@@ -799,6 +853,7 @@ describe("the outbox's order over every sequence of sends and answers", () => {
     out.callsBetween = callsBetween;
     const sent: { text: string; seq?: number; channel?: string }[] = [];
     const calls: { text: string; at: number; keptBehind: string[]; mayGoFirst: string[] }[] = [];
+    const pictures: { text: string; keptBehind: string[] }[] = [];
     const orders: string[] = [];
     let sentByLastOrder = 0;
     let seq = 0;
@@ -862,6 +917,7 @@ describe("the outbox's order over every sequence of sends and answers", () => {
                 : [one.text, replacedFrame(one.seq, "inf:replaced")],
             ),
         });
+      if (step.about === "picture") pictures.push({ text, keptBehind: [...orders] });
       if (step.order) {
         orders.push(text);
         sentByLastOrder = sent.length;
@@ -885,6 +941,12 @@ describe("the outbox's order over every sequence of sends and answers", () => {
           ),
         ).toEqual([]);
         for (const earlier of call.keptBehind) expect(of.lastIndexOf(earlier)).toBeLessThan(at);
+      }
+      for (const picture of pictures) {
+        const at = of.indexOf(picture.text);
+        if (at < 0) continue;
+        if (of.indexOf(of[at - 1]) < at - 1 && of.lastIndexOf(of[at - 1]) > at) picturesBetween++;
+        for (const earlier of picture.keptBehind) expect(of.lastIndexOf(earlier)).toBeLessThan(at);
       }
     }
     // Each frame read is one frame sent, whole, or the empty push standing in for a whole list a later one covers.
@@ -979,5 +1041,21 @@ describe("the outbox's order over every sequence of sends and answers", () => {
     };
     walk([]);
     expect(cases).toBe((9 ** (STEPS + 1) - 9) / 8);
+  });
+
+  it(`keeps every order rule with card pictures among the frames, for every sequence of up to ${STEPS} steps`, () => {
+    picturesBetween = 0;
+    let cases = 0;
+    const walk = (steps: Step[]) => {
+      if (steps.length) {
+        check(steps, true, PHONE_PART, true);
+        cases++;
+      }
+      if (steps.length === STEPS) return;
+      for (const step of PICTURE_STEP_KINDS) walk([...steps, step]);
+    };
+    walk([]);
+    expect(cases).toBe((9 ** (STEPS + 1) - 9) / 8);
+    expect(picturesBetween).toBeGreaterThan(0);
   });
 });

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "phone-pictures-past-task-list",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Card pictures reach your phone before your whole task list",
+      "body": "When you opened a card on the iPhone, iPad or Android app, its pictures could stay dark for many seconds, because they waited until your computer had sent the whole task list. Pictures your connection can carry within about a second now go ahead of the list. A slow connection still gets them in the order they were asked for.",
+      "noPicture": "Nothing on screen looks different: the same pictures appear sooner.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

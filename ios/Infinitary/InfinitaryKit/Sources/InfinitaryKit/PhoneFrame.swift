@@ -123,15 +123,15 @@ struct PhoneFrame: Sendable {
 }
 
 /// INF-2832 (`frame-parts`): a frame longer than one piece comes as a `parts` message naming its length in UTF-8
-/// bytes, then whole text messages, each a piece of the frame's text, that add up to it. Only a call's frame comes between
-/// them (`call-between-parts`): whole, and starting with a line feed, which no part does.
+/// bytes, then whole text messages, each a piece of the frame's text, that add up to it. Only a call's frame or a card
+/// picture comes between them (`call-between-parts`): whole, and starting with a line feed, which no part does.
 /// The session hears each part as it arrives, so an answer still arriving is never taken for one that is stuck.
 struct PhoneParts {
     private var owed = 0
     private var have = 0
     private var gathered: [String] = []
 
-    /// Whether `text` is a frame of a call, which the computer sends ahead of everything else it has for this phone.
+    /// Whether `text` is a call's frame or a card picture, which the computer sends ahead of all else for this phone.
     static func isCall(_ text: String) -> Bool { text.utf8.first == UInt8(ascii: "\n") }
 
     /// One message as it arrived: the pieces of the frame it is or completes, for `PhoneFrame.decode` to join, a call's

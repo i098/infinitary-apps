@@ -464,7 +464,7 @@ A device on major 15 or later, or an older device whose hello lists `frame-parts
 The outbox first sends `{"t":"parts","bytes":N}`,
 the frame's length in UTF-8 bytes,
 then each piece as a whole text message,
-and only a call's frame comes between them;
+and only a call's frame or a card picture comes between them;
 a frame no longer than one piece still goes whole.
 The device joins the parts into the frame and reads it as if it had come whole (`FramePartsReader`; on the phone, `PhoneParts` in `PhoneFrame.swift`).
 A phone hears the computer only once a whole message has arrived, since its socket says nothing of a message still arriving, and gives up on a read when nothing has arrived for 40 seconds (`ReadOnlySession.answerWait`, `docs/ios.md`).
@@ -503,6 +503,15 @@ A move, a lit button and an opened browser wait as other live frames do, since a
 A call's frames keep their own order, and never pass a welcome or an order.
 On a phone, one that comes in the middle of a replay leaves the catch-up held ("Catching up").
 To any other device a call's frame waits as a live frame or an answer does.
+
+A card picture (`inf:cards:picture`) goes to such a device the same way, behind the call's frames, so a card's pictures do not wait for a whole task board.
+Nothing on its way changes a picture, since its name is minted once for its bytes, so it may pass any push or answer; it never passes a welcome or an order.
+It goes as one message,
+and the device hears nothing until all of it has arrived,
+so it goes between parts only once the rate the link measured in the last ten seconds carries it within a second (`PICTURE_WITHIN_MS` in `outbox.ts`).
+A call's voice waits behind at most one such picture.
+Each frame lets at most its own length of pictures by, so pictures never hold a board back for more than about as long again.
+A picture the link does not carry in that time, or one asked before the link was measured, keeps its place in line, in parts, and goes ahead once the measure allows it.
 
 The kernel's send buffer and anything between the home and the device read eagerly, so the socket's own `bufferedAmount` says nothing about what a device has received; only its answers do.
 `behind` counts what waits in the outbox and in the socket together, except the answers to the device's own requests that wait in the outbox (`Outbox.waitingAnswers`).
@@ -573,7 +582,10 @@ The names are open strings: a client ignores one it does not know, and a newer h
   and a wait hears the device's answer only once every frame sent before it was read whole and answered for,
   and before the close,
   and over every sequence of up to four of a call's frames among them,
-  that a call's frame waits only behind the call's own and what it may not pass;
+  that a call's frame waits only behind the call's own and what it may not pass,
+  and over every sequence of up to four with card pictures among them,
+  that those rules hold and a picture never passes an order,
+  and a card's pictures over a simulated link while a long board goes;
   `frameParts.test.ts`:
   parts joined back into frames,
   a call's frame read between them,

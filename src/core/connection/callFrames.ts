@@ -13,6 +13,7 @@ const CALL_ANSWERS: ReadonlySet<string> = new Set([
 ]);
 
 export function answerAbout(channel: string): FrameAbout {
+  if (channel === "inf:cards:picture") return "picture";
   return CALL_ANSWERS.has(channel) ? "call" : "result";
 }
 

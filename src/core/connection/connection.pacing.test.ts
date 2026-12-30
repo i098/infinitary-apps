@@ -325,6 +325,44 @@ describe("pacing and liveness", () => {
     }
   });
 
+  // Issue #2934: a card's pictures stayed dark on a phone until the whole task board had arrived.
+  it.each([
+    {
+      device: "one that reads a call between parts",
+      changes: [FRAME_PARTS, "call-between-parts"],
+      first: true,
+    },
+    { device: "an older one", changes: [FRAME_PARTS], first: false },
+  ])("answers a card picture to $device while a long card list goes", async (reads) => {
+    const picture = { contentType: "image/png" as const, data: "A".repeat(24 * 1024) };
+    const core = standInCore();
+    const dispatch = (async (channel, args, actor) =>
+      channel === "inf:cards:picture"
+        ? picture
+        : core.dispatch(channel, args, actor)) as CoreDispatch;
+    const at = await home({ dispatch, heartbeatMs: 1_000, pieceBytes: 1024 });
+    const grant = await at.join();
+    const link = await slowLink(at.at, 256 * 1024);
+    try {
+      const device = await connectClient(grant, { dial: link.dial, changes: reads.changes });
+      const arrived: string[] = [];
+      at.events.emit("inf:cards", [heavyCard(96 * 1024)]);
+      const pushed = device
+        .push((received) => received.channel === "inf:cards")
+        .then(() => arrived.push("list"));
+      const read = device.invoke("inf:cards:picture", ["a.png"]).then((answer) => {
+        arrived.push("picture");
+        return answer;
+      });
+      expect(await read).toEqual(picture);
+      await pushed;
+      expect(arrived).toEqual(reads.first ? ["picture", "list"] : ["list", "picture"]);
+      await device.close();
+    } finally {
+      await link.close();
+    }
+  });
+
   // INF-14289's review of #1487: a link that slowed after a fast spell still carries what the faster one sent ahead of
   // an answer, in pieces a quarter of that window long, so the next pong waits a whole piece's time at the new rate.
   // The device pings the home a third of a heartbeat apart, as a Mac's link and the phone do every 10 s against the

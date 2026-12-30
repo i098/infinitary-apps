@@ -25,7 +25,11 @@ import { replacedFrame, WHOLE_LISTS } from "./journal";
  * click's answer does not wait behind a long read that has not started. A
  * frame already begun ends whole first, except that to a device that reads a
  * call between parts (`callsBetween`) a call's frame goes next, ahead of
- * every push and answer and between the parts of one already begun.
+ * every push and answer and between the parts of one already begun. To such a
+ * device a card picture goes the same way, behind the call's frames, once the
+ * link's measured rate carries it within `PICTURE_WITHIN_MS`: whole, it is one
+ * message, which the device hears nothing before the end of and a call's voice
+ * waits behind. Each frame lets at most its own length of pictures by.
  */
 export type OutboxOptions = {
   /** The smallest piece, and the least that may go ahead of an answer. */
@@ -73,6 +77,7 @@ export const LEAST_TRIP_MS = 25;
  * at a time.
  */
 export const PHONE_PART_BYTES = 16 * 1024;
+const PICTURE_WITHIN_MS = 1_000;
 /** How long the shortest round trip stands before a newer, longer one may replace it, as a path can change. */
 const TRIP_SPAN_MS = 10_000;
 /** How many round trips back the window takes the highest rate from, so one late answer does not shrink it. */
@@ -82,12 +87,13 @@ const RATE_TRIPS = 10;
 export type PushAbout = { seq: number; channel: string; spelling: Spelling };
 /**
  * What a frame is, as its sender knows it, for the order frames wait in: a
- * numbered push, an answer to a request, a live frame, or a frame of a call
- * (`callFrames.ts`), which a delay would be heard in. A frame sent without
+ * numbered push, an answer to a request, a live frame, a frame of a call
+ * (`callFrames.ts`), which a delay would be heard in, or an answer that is a
+ * card picture, which nothing on its way changes. A frame sent without
  * one (a welcome, an order) keeps its place, and nothing sent after it goes
  * ahead of it.
  */
-export type FrameAbout = PushAbout | "result" | "live" | "call";
+export type FrameAbout = PushAbout | "result" | "live" | "call" | "picture";
 
 type Piece = {
   data: Buffer;
@@ -103,7 +109,9 @@ type Frame = {
   pieces: Piece[];
   /** A piece of it was written, so the rest goes next and nothing comes between. */
   begun: boolean;
-  about: FrameAbout | undefined;
+  about: Exclude<FrameAbout, "picture"> | undefined;
+  /** The whole text of a card picture that may go between another frame's parts (`bringPicture`). */
+  picture?: Buffer;
   /** Its length in bytes, and whether that was more than one piece when it was sent. */
   bytes: number;
   long: boolean;
@@ -295,8 +303,9 @@ export class Outbox {
     text: string | Buffer,
     order: boolean,
     done?: (error?: Error) => void,
-    about?: FrameAbout,
+    sentAs?: FrameAbout,
   ): void {
+    const about = sentAs === "picture" ? "result" : sentAs;
     if (this.ws.readyState !== WebSocket.OPEN || this.ended) {
       const error = this.ended
         ? new Error("The connection is closing.")
@@ -319,6 +328,7 @@ export class Outbox {
       bytes: data.length,
       long: data.length > this.pieceSize(),
       passed: 0,
+      ...(sentAs === "picture" && this.callsBetween ? { picture: data } : {}),
     };
     if (typeof about === "object") this.replaceOlder(about);
     this.place(frame);
@@ -392,6 +402,38 @@ export class Outbox {
       }
     for (const passed of this.queue.slice(at)) passed.passed += frame.bytes;
     this.queue.splice(at, 0, frame);
+  }
+
+  private bringPicture(): void {
+    const first = this.queue[0] as Frame;
+    if (first.about === undefined || first.about === "call") return;
+    const most = Math.min(this.carriedWithin(PICTURE_WITHIN_MS), first.bytes - first.passed);
+    const at = this.queue.findIndex(
+      ({ about, picture, bytes }, index) =>
+        about === undefined || (index > 0 && picture !== undefined && bytes <= most),
+    );
+    const frame = this.queue[at];
+    if (!frame?.picture) return;
+    this.queue.splice(at, 1);
+    for (const wait of this.awaited)
+      if (wait.after === frame) wait.after = this.queue[at - 1] as Frame;
+    first.passed += frame.bytes;
+    const done = frame.pieces.at(-1)?.done;
+    for (const piece of frame.pieces) this.counted(piece, -1);
+    const whole: Piece = {
+      data: Buffer.concat([BETWEEN_PARTS, frame.picture]),
+      fin: true,
+      answer: true,
+      ...(done ? { done } : {}),
+    };
+    frame.pieces = [whole];
+    this.counted(whole, 1);
+    this.queue.unshift(frame);
+  }
+
+  private carriedWithin(ms: number): number {
+    const lately = this.rates.filter((reading) => reading.at >= this.now() - TRIP_SPAN_MS);
+    return ms * Math.max(0, ...lately.map((reading) => reading.rate));
   }
 
   /**
@@ -556,6 +598,7 @@ export class Outbox {
   private pump(window = this.window): void {
     while (this.queue.length && this.unanswered < window) {
       if (this.ws.readyState !== WebSocket.OPEN) return;
+      this.bringPicture();
       const frame = this.queue[0] as Frame;
       const piece = frame.pieces.shift() as Piece;
       frame.begun = true;

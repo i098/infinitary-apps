@@ -65,8 +65,8 @@ class PhoneFrame private constructor(
 
 /**
  * `frame-parts`: a frame longer than one piece comes as `{"t":"parts","bytes":N}`, then whole text messages that add up
- * to its N UTF-8 bytes. Only a call's frame comes between them (`call-between-parts`): whole, and starting with a line
- * feed, which no part does. Each part is heard as it arrives, so an answer still arriving is never
+ * to its N UTF-8 bytes. Only a call's frame or a card picture comes between them (`call-between-parts`): whole, and
+ * starting with a line feed, which no part does. Each part is heard as it arrives, so an answer still arriving is never
  * taken for one that is stuck.
  */
 class PhoneParts {
@@ -101,7 +101,7 @@ class PhoneParts {
     }
 
     companion object {
-        /** Whether `text` is a frame of a call, which the computer sends ahead of everything else it has for this phone. */
+        /** Whether `text` is a call's frame or a card picture, which the computer sends ahead of all else for this phone. */
         fun isCall(text: String): Boolean = text.startsWith('\n')
     }
 }
