@@ -20,6 +20,7 @@ import { capWithOverflow } from "../overflow";
 import { crewmateHandoverDir } from "../paths";
 import { NotOpenThere, UseOnRefusal } from "../placed/crewMachines";
 import { localYesRefusalOf } from "../policy/localYes";
+import { withinMs } from "../reset/prepare";
 import { ClientStartShortage, LOCAL_MACHINE_ID, StoppedBeforeStartError } from "../session/session";
 import type { InboxRow } from "../storage/inboxStore";
 import { verifyHandoverFiles } from "../tasks/handoverFiles";
@@ -71,6 +72,8 @@ import {
   PROVIDER_FAILED_RETRY_LINE,
   type TypedWake,
 } from "./wakes";
+
+const RECEIPT_VERSION_WAIT_MS = 5_000;
 
 /**
  * The task timeline's line for a turn whose end never arrived, ended once
@@ -722,8 +725,10 @@ export class CrewTurns {
   ): string | Promise<string> {
     // The committed version is read once the report counts, so a refused
     // report reads nothing and a validation record's own reads come first.
-    const counted = (receipt: string): string | Promise<string> =>
-      this.core.reportIntake.noteCommittedVersion(task)?.then(() => receipt) ?? receipt;
+    const counted = (receipt: string): string | Promise<string> => {
+      const read = this.core.reportIntake.noteCommittedVersion(task);
+      return read ? withinMs(read, RECEIPT_VERSION_WAIT_MS).then(() => receipt) : receipt;
+    };
     const receipt = this.recordReportCounted(task, text, summary, declared, responseText);
     return typeof receipt === "string" ? counted(receipt) : receipt.then(counted);
   }

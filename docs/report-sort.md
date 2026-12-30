@@ -25,6 +25,7 @@ which composes them.
 Tests:
 `reportSort.test.ts` (the table),
 `carefulReview.test.ts` ("Careful work committed with no review open"),
+`reportIntake.committedRead.bounded.test.ts` ("the version a Careful report reads"),
 `crewTurns.whoseTurn.test.ts` ("the whose-turn rule at the report's call site"),
 `reportIntake.waitReceipt.test.ts` and `crewTurns.unheardReports.test.ts`,
 `idleLadder.test.ts`,
@@ -350,6 +351,9 @@ A check-back counts on its own, as it does for the open review's return, since i
 When another row still wakes on such a report, such as `needs_firstmate` beside its check-back, the wake says the builder is not done with that version and asks the first mate to start no review until that next report (`held` on its `carefulUnreviewed`).
 Unread proof is the exception: row 0d wakes on a check-back report too and asks for the review that reads the proof, so that wake keeps the plain words that ask for the review.
 A Careful builder's report call reads the version its branch holds commits of its own at (`ReportIntake.noteCommittedVersion`: commits not yet on the default branch, at the commit its working copy has checked out, after carrying a passed review to it when it is the same change, as publication does) once the report counts, before the turn ends, so the sort at the turn's end stays synchronous; the version is kept on the crewmate's runtime only, so a restart forgets it until the next report, and a review started or a verdict recorded since that read leaves the kept version owing nothing until the next report reads it again.
+The call waits 5 seconds at most for that read, so a busy computer never holds the receipt past the command's own 60 second limit.
+A read that takes longer goes on, and the sort at the turn's end waits for it, 60 seconds at most, before it decides; past that it sorts on the version the task kept before.
+Only the newest report's read writes the kept version (`TaskRuntime.committedRead`), so an older, slower read never replaces it.
 Row 0e also owes a review for an exact effect asked at the builder's version, even where a pass carried from an earlier version covers it or the branch holds no commits of its own, as a release's does (INF-15068): only a review at that version clears the effect, so the captain's card, their click and its start stay refused until one does (`docs/delivery-rigor.md`, "Visible validation effects").
 A review started or a verdict recorded since the newest such effect was asked has read it, so it owes nothing more until the builder asks again; an open review gets the builder's report returned with the effect to clear instead (`Reviews.returnToReview`).
 The crew status names the same wait on the builder's row: `waiting for its Careful review: committed at <sha>, no review open and no pass covering it`, or `waiting for its Careful review: exact effect <id> asked at <sha>, which only a review at that version clears, and no review open` (`IdleLadder.carefulUnreviewed`).

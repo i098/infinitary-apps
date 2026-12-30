@@ -3,6 +3,7 @@ import { isPlanCritique } from "@shared/planCritique";
 import { recoveryWay, waitStall } from "@shared/recovery";
 import { capWithOverflow } from "../overflow";
 import { startedProgramBranches } from "../program/programRunner";
+import { withinMs } from "../reset/prepare";
 import type { ReportEntry } from "../tasks/reportEntry";
 import { builtOnRows } from "../tasks/taskQuery";
 import { TaskService } from "../tasks/taskService";
@@ -23,6 +24,8 @@ import {
 import { type ReviewReturn, type WakeFiled, wakeBuiltOn } from "./reportWakes";
 import { earlierPassOf } from "./reviewCarry";
 import { renderWake, type TypedWake } from "./wakes";
+
+const SORT_VERSION_WAIT_MS = 60_000;
 
 /** What a turn did that its report wake names beside the report. */
 export type TurnActs = {
@@ -222,6 +225,12 @@ export class ReportSorting {
           needsFirstmate: `The host could not return the fix to its reviewer: ${problem}`,
         };
       }
+    }
+    if (task.committedRead) {
+      await withinMs(task.committedRead, SORT_VERSION_WAIT_MS);
+      if (this.core.disposed()) return;
+      const record = this.core.options.tasks.get(task.id);
+      if (!record || TaskService.isClosed(record)) return;
     }
     this.core.options.tasks.readProjection(() =>
       this.sortReportInProjection(task, report, turn, declared, returned),

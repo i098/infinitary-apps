@@ -300,7 +300,7 @@ export class ReportIntake {
    * the report it is read for was made.
    */
   noteCommittedVersion(
-    task: Pick<TaskRuntime, "id" | "committed">,
+    task: Pick<TaskRuntime, "id" | "committed" | "committedRead">,
     at = Date.now(),
   ): Promise<void> | undefined {
     const record = this.options.tasks.get(task.id);
@@ -310,17 +310,19 @@ export class ReportIntake {
       this.options.tasks.policiesOf(record)?.rigor.value !== "reviewed"
     ) {
       delete task.committed;
+      delete task.committedRead;
       return undefined;
     }
-    return this.committedVersion(record).then(
-      (head) => {
+    const read: Promise<void> = this.committedVersion(record)
+      .catch(() => undefined)
+      .then((head) => {
+        if (task.committedRead !== read) return task.committedRead;
+        delete task.committedRead;
         if (head) task.committed = { head, at };
         else delete task.committed;
-      },
-      () => {
-        delete task.committed;
-      },
-    );
+      });
+    task.committedRead = read;
+    return read;
   }
 
   private async committedVersion(record: TaskRecord): Promise<string | undefined> {
