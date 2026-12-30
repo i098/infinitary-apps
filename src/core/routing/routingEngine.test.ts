@@ -153,24 +153,30 @@ describe("route", () => {
     );
   });
 
-  it("names a spent pin on no level as why nothing serves, so its start waits for that allowance", () => {
-    const decision = route({
-      catalog,
-      available: [spentPin],
-      slotted: [],
-      pins: [spentPin],
-      bucket: "high",
-    });
-    expect(decision.choice).toBeUndefined();
-    expect(decision.candidates).toEqual([
-      expect.objectContaining({
-        provider: "openrouter",
-        model: "kimi-k2",
-        status: "skipped: exhausted at high",
-        outcome: "used-up",
-      }),
-    ]);
-  });
+  it.each([
+    ["no level", []],
+    ["a level below the one asked for", [{ ...spentPin, slot: "low" as const }]],
+  ])(
+    "names a spent pin on %s as why nothing serves, so its start waits for that allowance",
+    (_, slotted) => {
+      const decision = route({
+        catalog,
+        available: [spentPin],
+        slotted,
+        pins: [spentPin],
+        bucket: "high",
+      });
+      expect(decision.choice).toBeUndefined();
+      expect(decision.candidates).toEqual([
+        expect.objectContaining({
+          provider: "openrouter",
+          model: "kimi-k2",
+          status: "skipped: exhausted at high",
+          outcome: "used-up",
+        }),
+      ]);
+    },
+  );
 
   it("takes the first saved pin with room, and the level's choice with none, for every pin order and allowance", () => {
     const allowances = {

@@ -582,8 +582,6 @@ export function route(input: RoutingInput): RoutingDecision {
     if (outcome) fact.outcome = outcome;
     else delete fact.outcome;
   };
-  // i18n-exempt: the status the ladder saves for a spent model, which `spentAtLevel` reads; never shown
-  for (const ref of spentPins) mark(ref, `skipped: exhausted at ${bucket}`, "used-up");
   // A model no catalog row describes, weighed by its level alone: saved with
   // no reading, so the record names it beside the models that had one.
   const markExtra = (ref: PiModelRef, status: string, outcome: CandidateOutcome) => {
@@ -605,7 +603,11 @@ export function route(input: RoutingInput): RoutingDecision {
   ];
   const unplaced = slots ? offered.filter((key) => !slots.get(key)?.length).length : undefined;
   const counted = unplaced !== undefined ? { unplaced } : {};
-  const candidates = () => [...facts.values()];
+  const candidates = () => {
+    // i18n-exempt: the status the ladder saves for a spent model, which `spentAtLevel` reads; never shown
+    for (const ref of spentPins) mark(ref, `skipped: exhausted at ${bucket}`, "used-up");
+    return [...facts.values()];
+  };
   const catalogKeys = new Set<string>(input.catalog.map((model) => servedModelKey(model)));
   // No allowance read yet - an empty catalog, before the first reading lands
   // or when none does - leaves every sensed model's allowance unknown, never
