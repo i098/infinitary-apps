@@ -13,7 +13,7 @@ import { listsChange } from "../connection/contractChanges";
  * when its work said so in its hello, `"maybe"` when its Linux work is older
  * than that hello and could be either. Another user on this Mac runs this
  * Mac's own app, and one added by its address updates over Remote Login,
- * which installs the package itself.
+ * which installs the package itself or hands it to the package's own updater.
  */
 export function systemPackageOf(
   device: DeviceView,

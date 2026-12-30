@@ -841,7 +841,7 @@ It is tried once per gap while this Mac runs, never again for a reconnect on the
 Every computer this Mac can update with nothing asked of the captain is updated this way (`deviceUpdatesItself`, `src/shared/deviceUpdateNudge.ts`), whether over the connection or over Remote Login with the captain's own SSH key.
 It never takes a joined Ubuntu package worker's package route (below, "Updating"): that route is the captain's click alone.
 So a joined Linux computer whose hello says it keeps no copy of its own (`systemPackage`), and an older joined Linux computer whose hello predates saying so either way (`systemPackage: "maybe"`), are never updated by itself: each gets the card at once, with nothing saved or asked there.
-A Linux computer added by its address is updated by itself over Remote Login, or by its own updater where its account may install nothing else (below, "Updating").
+A Linux computer added by its address is updated by itself over Remote Login, or by its own updater where that is all its account may run with no password (below, "Updating").
 A joined Ubuntu or Fedora package computer whose account may run its package's own updater with no password (`docs/linux-packages.md`, "Updates with no password") says neither `systemPackage` nor `canKeepCopy` in its hello (`HomeLink`'s `updatesItself`), so it is updated by itself over the connection like any computer that keeps its own copy: its update order runs `sudo -n` with that updater and this Mac's own version, which this Mac's welcome names (`appVersion`, a run from source's included), on that version's channel, and answers `{ restarts }` as a kept copy's update does (`src/core/helper/packageSelfUpdate.ts`).
 So it only catches up with this Mac, which itself updates only on the captain's click, and never installs a version of its own choosing.
 The updater installs that version from its own published release files even once a newer one is published, so a computer that missed this Mac's update catches up to it; a version the release source does not publish is refused with what the updater said, and the computer gets the card.
@@ -911,7 +911,10 @@ The first mate reads the same versions in `computer_versions`.
 ### Updating
 
 `inf:devices:update` updates Infinitary on a computer added by its address to this Mac's version, the same way: "Updating Infinitary on Mac mini.", Infinitary for the system that computer said in its hello - asked there when it never said one - sent in an SSH session of its own and started as `work update --fetched <app> --from-home --home <pin> --device <id> --on-home-mac <true|false>`, which checks the folder there runs work for this home as that computer, stops the run there, keeps the new copy in place of the old and starts it again, then "Mac mini runs this computer's version of Infinitary now.".
-An Ubuntu 24.04 or 26.04 computer is asked for that account's password again, in the same aside, and the new deb is installed the same way as the first one; the installed program is then told to start again, with no copy kept in the work folder.
+On an Ubuntu 24.04 or 26.04 computer, root may need that account's password.
+The package's own updater then installs the update if the account may run it with no password (below, "Another version, and updating").
+If it may not, the captain is asked for the password again, in the same aside, and the new deb is installed the same way as the first one.
+The installed program is then told to start again, with no copy kept in the work folder.
 The copy for another system is got and checked first (above, "Infinitary for another system"), and that computer checks it again when it arrives.
 This Mac's own SSH connection to it stays up while its crew's work is saved over it (below, "Saving work before an update") and while the copy moves into a folder of its own there, and this Mac asks that save again every minute meanwhile, so the computer starts nothing new however long the copy takes (`SshConnections.hold` with `keepUp`).
 The connection ends just before anything there is replaced - before the downloaded copy is told to install, before a sent copy's input ends (each sent form reads its copy whole before it goes on), before an Ubuntu package is installed, and before `work update` - so its controller never runs from a copy being replaced, and it is made again to the new copy after; an update refused before then still ends it and makes it again, so a computer that stopped answering reads so until it answers.
@@ -2148,6 +2151,9 @@ A computer whose administrator policy, as it said it, keeps it on stable release
   `src/core/devices/systemPackage.ts`),
   gets the update over the connection,
   before anything is saved or sent.
+  This Mac gets no copy for it first.
+  An updater that fails gives the update back to Remote Login, which then refuses or asks as before.
+  A computer lost while its updater runs is not tried again, and neither is one whose person is asked for a yes there.
   An account that may run neither is refused or asked as before, also when it lost that permission after the hello.
   What sudo says about any other command never decides it: classic sudo answers "a password is required" both for an account that may run only the updater and for one that may install anything.
   Remote Login keeps the update where root needs no password, the captain typed one or the computer is not connected.
