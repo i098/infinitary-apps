@@ -10,6 +10,17 @@
       "provenance": {
         "origin": "change"
       }
+    },
+    {
+      "id": "update-says-it-waits-for-a-yes",
+      "kind": "fix",
+      "area": "devices",
+      "title": "An update that waits for a yes on the other computer says so",
+      "body": "When your organization asks for a yes on a computer before another device updates it, an update from your first mate's computer could say only that it could not update Infinitary. It now says that it waits for a yes on that computer, or that the person there said not now.",
+      "noPicture": "Only the words of the update's line in the feed and in Devices change.",
+      "provenance": {
+        "origin": "change"
+      }
     }
   ],
   "exclusions": []
