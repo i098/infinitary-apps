@@ -159,6 +159,7 @@ function makeJournalWriteHang(userDataDir: string): void {
   const load = join(userDataDir, "load");
   mkdirSync(load, { recursive: true });
   const unreadableHoldsMakeTheCoreWriteToItsJournal = "not json";
+  // e2e-fixture: input -- makes the core write to its journal, a pipe nothing reads, as it stops
   writeFileSync(join(load, "holds.json"), unreadableHoldsMakeTheCoreWriteToItsJournal);
   execFileSync("mkfifo", [join(load, "journal.jsonl")]);
 }

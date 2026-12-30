@@ -38,12 +38,22 @@ setTimeout(() => {
 }, limitMs);
 `;
 
+// i18n-exempt: native function signatures, never shown to a person.
+const SIGNATURES = {
+  find: "void *dlsym(intptr_t library, const char *name)",
+  exit: "void _exit(int code)",
+  timeAfter: "uint64_t dispatch_time(uint64_t from, int64_t nanoseconds)",
+  queue: "void *dispatch_get_global_queue(intptr_t kind, uintptr_t flags)",
+  callAt: "void dispatch_after_f(uint64_t at, void *queue, intptr_t value, void *call)",
+};
+
 const CLOCK_MONOTONIC = 1;
 const SIGEV_THREAD = 2;
 
 function endOnLinux(exitCode: number, afterMs: number): () => void {
   const system = koffi.load("librt.so.1");
-  const exitAddress = system.func("void *dlsym(void *library, const char *name)")(null, "_exit");
+  const defaultLookup = 0;
+  const exitAddress = system.func(SIGNATURES.find)(defaultLookup, "_exit");
   const event = koffi.struct({
     value: "int64",
     signal: "int",
@@ -89,32 +99,18 @@ function endOnLinux(exitCode: number, afterMs: number): () => void {
       null,
     ) === 0;
   if (!started) throw new Error("the system started no timer");
-  const exit = system.func("void _exit(int code)");
+  const exit = system.func(SIGNATURES.exit);
   return () => exit(exitCode);
 }
 
 function endOnMac(exitCode: number, afterMs: number): () => void {
   const system = koffi.load("/usr/lib/libSystem.B.dylib");
   const defaultLookup = -2;
-  const exitAddress = system.func("void *dlsym(intptr_t library, const char *name)")(
-    defaultLookup,
-    "_exit",
-  );
-  const at = system.func("uint64_t dispatch_time(uint64_t from, int64_t nanoseconds)")(
-    0,
-    afterMs * 1e6,
-  );
-  const queue = system.func("void *dispatch_get_global_queue(intptr_t kind, uintptr_t flags)")(
-    0,
-    0,
-  );
-  system.func("void dispatch_after_f(uint64_t at, void *queue, intptr_t value, void *call)")(
-    at,
-    queue,
-    exitCode,
-    exitAddress,
-  );
-  const exit = system.func("void _exit(int code)");
+  const exitAddress = system.func(SIGNATURES.find)(defaultLookup, "_exit");
+  const at = system.func(SIGNATURES.timeAfter)(0, afterMs * 1e6);
+  const queue = system.func(SIGNATURES.queue)(0, 0);
+  system.func(SIGNATURES.callAt)(at, queue, exitCode, exitAddress);
+  const exit = system.func(SIGNATURES.exit);
   return () => exit(exitCode);
 }
 
