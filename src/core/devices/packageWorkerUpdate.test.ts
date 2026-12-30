@@ -282,7 +282,6 @@ describe("a Linux computer added by its address", () => {
     expect(at.view()?.systemPackage).toBeUndefined();
   });
 
-  /** Its account may not install over Remote Login, which hands the update over or refuses it. */
   async function accountWithoutRoot(app: string, root: ReturnType<typeof rootUpdater>) {
     const refused = new RemoteLoginRefusedError("cannot-install", ["It cannot install.", "Ask."]);
     const at = await world({
