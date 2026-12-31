@@ -308,8 +308,8 @@ export class GitEndpoint {
     return endpoint;
   }
 
-  revive(): void {
-    this.keys.revive();
+  revive(openTasks: ReadonlySet<string>): void {
+    this.keys.revive(openTasks);
   }
 
   /** A task's key file, which its shell names in `INFINITARY_GIT_KEY`. */

@@ -105,11 +105,15 @@ export class GitKeys {
     return file;
   }
 
-  revive(): void {
+  revive(openTasks: ReadonlySet<string>): void {
     for (const file of readdirSync(this.dir)) {
       const name = this.keptName(file);
       if (name === "fetch") this.fetchOnly();
-      else if (name?.startsWith("task:")) this.task(name.slice("task:".length));
+      else if (name?.startsWith("task:")) {
+        const taskId = name.slice("task:".length);
+        if (openTasks.has(taskId)) this.task(taskId);
+        else remove(join(this.dir, file));
+      }
     }
   }
 

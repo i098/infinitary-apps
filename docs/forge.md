@@ -468,7 +468,10 @@ A code host holds several accounts, and each project uses exactly one of them fo
 
 No crewmate holds a code host's sign-in: every child the app starts, a crewmate's shell on any client, the first mate's tools and the app's own git, reaches a host the app signs in to over `https://` through the app's git endpoint, which adds the sign-in in the app's own process (`src/core/forge/gitEndpoint/`).
 
-- **What it is** (`gitEndpoint.ts`): a git smart-HTTP server on `127.0.0.1` at a port chosen at each start, one per core: the home and each computer that runs work open their own over their own sign-ins (`openGitRoute`).
+- **What it is** (`gitEndpoint.ts`):
+  a git smart-HTTP server on `127.0.0.1` at the last start's port when it is free,
+  one per core:
+  the home and each computer that runs work open their own over their own sign-ins (`openGitRoute`).
   It answers only a request git makes: one naming its own address as `Host`, with no `Origin`, so a web page cannot reach it.
 - **How git gets there** (`gitRouteParameters` in `src/core/hostEnv.ts`,
   read at each spawn):
@@ -514,7 +517,8 @@ No crewmate holds a code host's sign-in: every child the app starts, a crewmate'
   which the app's sign-in serves.
 - **Keys** (`keys.ts`): 32 random bytes in a 0600 file in the endpoint's 0700 folder.
   A program still running from before a restart keeps working: the endpoint listens on its last port again,
-  and each task's key file, and the fetch-only one, keeps its path and gets a new key once the start has attached its reads (`revive`).
+  and each task's key file, and the fetch-only one, keeps its path and gets a new key once the start has attached its reads (`revive`);
+  `revive` removes the file of a task that is closed or gone.
   No key outlives a run.
   When another program holds the last port, the endpoint takes a new one and removes those files,
   so nothing left running sends a current key to that program.

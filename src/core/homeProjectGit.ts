@@ -82,7 +82,14 @@ export function attachHomeProjectGit(
       return named ? of(named) : repos.cloningAccount(forgeHost, repository);
     },
   });
-  gitRoute.endpoint.revive();
+  gitRoute.endpoint.revive(
+    new Set(
+      tasks
+        .list()
+        .filter((task) => task.status !== "done" && task.status !== "dropped")
+        .map((task) => task.id),
+    ),
+  );
   tasks.onChange((change) => {
     for (const taskId of change.removed) gitRoute.endpoint.forget(taskId);
     for (const taskId of change.taskIds) {

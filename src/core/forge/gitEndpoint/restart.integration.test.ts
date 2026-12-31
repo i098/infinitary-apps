@@ -13,7 +13,7 @@ function open(dir: string): Promise<GitEndpoint> {
     keysDir: join(dir, "keys"),
     createdFile: join(dir, "created.json"),
     portFile: join(dir, "port"),
-    hosts: () => [],
+    hosts: () => ["git.example.test"],
     signInFor: async () => undefined,
     ownedBranches: () => [],
     workingBranches: () => [],
@@ -29,13 +29,12 @@ function helperSays(keyFile: string): string {
   }).stdout;
 }
 
-async function status(address: string, keyFile: string): Promise<number> {
-  const key = readFileSync(keyFile, "utf8").trim();
+async function status(address: string, key: string): Promise<number> {
   const reply = await fetch(
     `${address}/forge/git.example.test/o/r.git/info/refs?service=git-upload-pack`,
     {
       headers: {
-        authorization: `Basic ${Buffer.from(`infinitary:${key}`).toString("base64")}`,
+        authorization: `Basic ${Buffer.from(`infinitary:${key.trim()}`).toString("base64")}`,
         connection: "close",
       },
     },
@@ -51,18 +50,17 @@ describe("a run started before a restart still reaches git", () => {
     const fetchOnly = before.fetchKey();
     const push = before.operationKey("any", "push").file;
     const old = [task, fetchOnly].map((file) => readFileSync(file, "utf8"));
-    const opened = await status(before.address, task);
     before.close();
 
     const after = await open(dir);
-    after.revive();
+    after.revive(new Set(["task-1"]));
     expect(after.address).toBe(before.address);
     for (const [index, file] of [task, fetchOnly].entries()) {
       expect(readFileSync(file, "utf8")).not.toBe(old[index]);
       expect(helperSays(file)).toContain(`password=${readFileSync(file, "utf8").trim()}`);
-      expect(await status(after.address, file)).toBe(opened);
+      expect(await status(after.address, readFileSync(file, "utf8"))).toBe(401);
+      expect(await status(after.address, old[index] ?? "")).toBe(403);
     }
-    expect(opened).not.toBe(401);
     expect(existsSync(push)).toBe(false);
     after.close();
   });
@@ -73,8 +71,7 @@ describe("a run started before a restart still reaches git", () => {
     const task = before.taskKey("task-1");
     before.close();
     const after = await open(dir);
-    after.revoke("task-1");
-    after.revive();
+    after.revive(new Set());
     expect(existsSync(task)).toBe(false);
     after.close();
   });
@@ -89,7 +86,7 @@ describe("a run started before a restart still reaches git", () => {
       other.listen(Number(new URL(before.address).port), "127.0.0.1", () => done()),
     );
     const after = await open(dir);
-    after.revive();
+    after.revive(new Set(["task-1"]));
     after.taskKey("task-1");
     expect(after.address).not.toBe(before.address);
     expect(existsSync(task)).toBe(false);
