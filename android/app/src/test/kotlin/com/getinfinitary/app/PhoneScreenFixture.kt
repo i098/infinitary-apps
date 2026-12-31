@@ -105,8 +105,8 @@ abstract class PhoneScreenFixture {
     }
 
     /**
-     * A session joined to the stand-in, in reach with the fixture's cards once every first read is answered. With
-     * `measures`, the window measures Home only while it holds (`MeasuredWhile`).
+     * A session joined to the stand-in, in reach with the fixture's cards. With `measures`, the window measures Home only
+     * while it holds (`MeasuredWhile`).
      */
     protected fun inReach(
         computer: StandInComputer,
@@ -148,7 +148,6 @@ abstract class PhoneScreenFixture {
         session.start()
         until { computer.sent.isNotEmpty() }
         computer.welcome(seq = 0, catchUp = "reload", access = access, changes = changes)
-        // The stand-in answers each first read as it arrives; the reach waits on all of them.
         until { computer.answer(cards, held = held); session.reach.value == PhoneReach.InReach }
         return session
     }
