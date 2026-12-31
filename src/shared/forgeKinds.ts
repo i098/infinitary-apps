@@ -224,7 +224,8 @@ export const CHANGE_REQUEST_HOSTS: Readonly<Record<ChangeRequestKind, ChangeRequ
  */
 export function bitbucketServerProjectPage(owner: string, name: string): string {
   const segments = owner.split("/").filter(Boolean);
-  const key = (segments[0]?.toLowerCase() === "scm" ? segments.slice(1) : segments).join("/");
+  const clonedOverHttps = segments.length > 1 && segments[0]?.toLowerCase() === "scm";
+  const key = (clonedOverHttps ? segments.slice(1) : segments).join("/");
   const slug = encodeURIComponent(name.toLowerCase());
   if (key.startsWith("~"))
     return `users/${encodeURIComponent(key.slice(1).toLowerCase())}/repos/${slug}`;

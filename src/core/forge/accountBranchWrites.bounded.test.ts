@@ -64,11 +64,13 @@ const HOSTS: Record<string, Host> = {
       ["PUT", "/contents/README.md", commit],
       ["PATCH", "/git/refs/heads/trunk", { sha: SHA }],
       ["DELETE", "/git/refs/heads/staging"],
+      ["DELETE", "/git/refs/heads/hotfix"],
       ["POST", "/branches/draft/rename", { new_name: "trunk" }],
     ],
     other: [
       ["PUT", "/contents/README.md", { ...commit, branch: "draft" }],
       ["PATCH", "/git/refs/heads/draft", { sha: SHA }],
+      ["DELETE", "/git/refs/heads/release"],
       ["POST", "/git/refs", { ref: "refs/heads/next", sha: SHA }],
       ["POST", "/branches/draft/rename", { new_name: "next" }],
     ],
@@ -93,6 +95,7 @@ const HOSTS: Record<string, Host> = {
       ["PUT", "/merge_requests/3/merge", {}],
       ["DELETE", "/repository/branches/trunk"],
       ["DELETE", "/repository/branches/staging"],
+      ["DELETE", "/repository/branches/hotfix"],
       ["POST", "/repository/commits", { branch: "trunk", commit_message: "x", actions: [] }],
       ["POST", "/repository/commits", { commit_message: "x", actions: [] }],
     ],
@@ -100,6 +103,7 @@ const HOSTS: Record<string, Host> = {
       ["POST", "/repository/branches", { branch: "next", ref: "trunk" }],
       ["POST", "/repository/commits", { branch: "draft", commit_message: "x", actions: [] }],
       ["DELETE", "/repository/branches/draft"],
+      ["DELETE", "/repository/branches/release"],
     ],
     noBranch: [["POST", "/issues/1/notes", { body: "Thanks" }]],
   },
@@ -130,6 +134,7 @@ const HOSTS: Record<string, Host> = {
       ["PUT", "", { mainbranch: { name: "draft" } }],
       ["DELETE", "/refs/branches/trunk"],
       ["DELETE", "/refs/branches/staging"],
+      ["DELETE", "/refs/branches/hotfix"],
       ["POST", "/src", { branch: "trunk", message: "x" }],
       ["POST", "/src", { message: "x" }],
     ],
@@ -137,6 +142,7 @@ const HOSTS: Record<string, Host> = {
       ["POST", "/refs/branches", { name: "next", target: { hash: SHA } }],
       ["POST", "/src", { branch: "draft", message: "x" }],
       ["DELETE", "/refs/branches/draft"],
+      ["DELETE", "/refs/branches/release"],
     ],
     noBranch: [["POST", "/issues/1/comments", { content: { raw: "Thanks" } }]],
   },
@@ -166,6 +172,7 @@ const HOSTS: Record<string, Host> = {
       ["PUT", "api/default-branch", { id: "refs/heads/draft" }],
       ["DELETE", "branch-utils/branches", { name: "refs/heads/trunk" }],
       ["DELETE", "branch-utils/branches", { name: "refs/heads/staging" }],
+      ["DELETE", "branch-utils/branches", { name: "refs/heads/hotfix" }],
       ["PUT", "api/browse/README.md", { branch: "trunk", message: "x" }],
       ["PUT", "api/browse/README.md", { message: "x" }],
     ],
@@ -173,6 +180,7 @@ const HOSTS: Record<string, Host> = {
       ["POST", "api/branches", { name: "next", startPoint: "trunk" }],
       ["POST", "branch-utils/branches", { name: "next", startPoint: "trunk" }],
       ["PUT", "api/browse/README.md", { branch: "draft", message: "x" }],
+      ["DELETE", "branch-utils/branches", { name: "refs/heads/release" }],
     ],
     noBranch: [["POST", "api/pull-requests/3/comments", { text: "Thanks" }]],
   },
@@ -219,12 +227,19 @@ async function home(host: Host) {
     push: () => {},
   });
   expect(await forges.signIns.signInWithKey(host)).toMatchObject({ ok: true });
-  for (const [id, origin, workingBranch] of [
-    ["repo-1", host.origin, "staging"],
-    ["repo-2", host.lookalike, "draft"],
+  for (const [id, origin, workingBranch, into] of [
+    ["repo-1", host.origin, "staging", "hotfix"],
+    ["repo-2", host.lookalike, "draft", "release"],
   ] as const) {
     seedProject(ctx.db, { id, name: id, path: join(ctx.paths.fleetDir, id), origin, addedAt: 1 });
     ctx.repos.configure(id, { workingBranch });
+    seedTask(ctx.tasks, {
+      id: `${id}-into`,
+      title: "Ship",
+      status: "idle",
+      repoId: id,
+      shape: { into },
+    });
   }
   seedTask(ctx.tasks, {
     id: "task-1",
@@ -253,7 +268,7 @@ function pathWithModule(repository: string, rest: string): string {
 }
 
 it.each(Object.entries(HOSTS))(
-  "sends a connection's write on %s unless it merges or moves the named repository's default or working branch, or that branch cannot be read (issue 1746)",
+  "sends a connection's write on %s unless it merges or moves the named repository's default or working branch or one its open task goes into, or that branch cannot be read (issue 1746)",
   async (_name, host) => {
     const app = await home(host);
     const { writes } = app;

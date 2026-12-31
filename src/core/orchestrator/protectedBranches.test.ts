@@ -127,7 +127,6 @@ describe("routeWorkingBranches", () => {
     await expect(routeWorkingBranches({ list }, at, path)()).resolves.toEqual(branches);
   });
 
-  // From the review of issue 1746: only the repository a write names decides what it protects.
   it.each([
     ["https://github.com/octo/meter.git", "github", "github.com", true],
     ["https://github.example.com/octo/meter.git", "github", "github.example.com", false],
@@ -168,6 +167,24 @@ describe("routeWorkingBranches", () => {
       "/rest/api/latest/projects/OPS/repos/meter/branches",
       "ssh://git@bitbucket.example.com:7999/ops/meter.git",
       true,
+    ],
+    [
+      DATA_CENTER,
+      "/rest/api/latest/projects/SCM/repos/meter/branches",
+      "https://bitbucket.example.com/scm/scm/meter.git",
+      true,
+    ],
+    [
+      DATA_CENTER,
+      "/rest/api/latest/projects/SCM/repos/meter/branches",
+      "ssh://git@bitbucket.example.com:7999/scm/meter.git",
+      true,
+    ],
+    [
+      DATA_CENTER,
+      "/rest/api/latest/projects/SCM/repos/meter/branches",
+      "https://bitbucket.example.com/scm/ops/meter.git",
+      false,
     ],
   ])("on %o, a write to %s protects the branch of %s: %s", async (at, path, origin, held) => {
     const host = { kind: at.kind, name: at.host };
