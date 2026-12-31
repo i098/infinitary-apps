@@ -13,6 +13,15 @@ vi.mock("../app/projectFocus", async (original) => ({
   useHeldFocus: () => focus.held,
 }));
 
+const letGoSight = vi.hoisted(() => ({ calls: [] as boolean[] }));
+vi.mock("./panelLetGo", async (original) => ({
+  ...(await original<typeof import("./panelLetGo")>()),
+  usePanelLetGo: (_panel: string, outOfSight: boolean) => {
+    letGoSight.calls.push(outOfSight);
+    return false;
+  },
+}));
+
 /**
  * D5 rules 1 and 4 at the component level: an empty rail is an empty
  * element (the stylesheet gives a rail with no shown panel zero width,
@@ -223,6 +232,25 @@ describe("Rail", () => {
     expect(draw()).not.toContain("<section hidden");
     panelRail.show("board", false, true);
     expect(draw()).toContain('<section hidden="" data-side-panel="board"');
+  });
+
+  it("keeps a deciding panel's page after 15 seconds at rest until its code speaks once", () => {
+    const outOfSightForLetGo = () => {
+      letGoSight.calls.length = 0;
+      renderToStaticMarkup(
+        <Rail
+          side="left"
+          panels={[panel("board", "three open", { rail: { decides: true } })]}
+          theme="dark"
+        />,
+      );
+      return letGoSight.calls.at(-1);
+    };
+    expect(outOfSightForLetGo()).toBe(false);
+    panelRail.show("board", false, true);
+    expect(outOfSightForLetGo()).toBe(true);
+    panelRail.show("board", true, true);
+    expect(outOfSightForLetGo()).toBe(false);
   });
 
   // INF-12223: under the project filter, a panel set to other projects

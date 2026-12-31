@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "deciding-panel-keeps-page",
+      "kind": "fix",
+      "area": "other",
+      "title": "A panel that decides whether it shows no longer stays off its rail on a slow computer",
+      "body": "A side panel whose own code decides whether it shows now keeps its page until that code has spoken once. If the page took more than 15 seconds to load in an untouched window on a busy computer, the page ended before its code ran and the panel never appeared until the window was touched. The panel now appears by itself, and the 15-second memory saving still applies after it has said whether it shows.",
+      "noPicture": "The panel looks and works as before; the change only keeps its page loaded until it has said whether it shows.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}
