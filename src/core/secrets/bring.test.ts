@@ -501,6 +501,31 @@ describe("bringing secrets from another tool", () => {
     },
   );
 
+  it("brings beside a hidden secret of the same name, at the first press", BUDGET, async () => {
+    const f = await fixture();
+    const av = tool(f.project, "av", `printf 'FIRST=%s\\0' '${MARKER}'`);
+    await f.command.bring(
+      bring({ run: [av], folder: f.project }, { secrets: [{ name: "FIRST" }] }),
+    );
+    const { pass } = f.offer();
+    await f.owner.putSecret("hidden", "FIRST", Buffer.from("hidden-invented"), {
+      discoverable: false,
+    });
+    expect(await f.brings.bringInto({ pass, picked: ["s1"] })).toEqual({ brought: true });
+    expect(f.heard.at(-1)?.ended).toMatchObject({
+      state: "kept",
+      secrets: [{ name: "FIRST", outcome: "kept" }],
+    });
+    const kept = await f.owner.metadata();
+    expect(kept).toHaveLength(2);
+    expect(kept.find((one) => one.ref === "hidden")).toMatchObject({
+      version: 1,
+      discoverable: false,
+    });
+    const brought = kept.find((one) => one.discoverable);
+    expect(await f.delivered(brought?.ref ?? "")).toMatchObject({ exitCode: 0 });
+  });
+
   it("leaves alone a secret saved while the program ran", BUDGET, async () => {
     const f = await fixture();
     const av = tool(
