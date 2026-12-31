@@ -1175,7 +1175,8 @@ On a GitLab project the same two tools reach GitLab's API (below); they keep the
   whichever project the id is:
   the default and working branches are those of the repository the host answers for that id (`ForgeApi.repositoryById`,
   `GithubGatewayService.guardProtected`).
-  A GitLab write with no project of its own, such as the GitLab integration's or the first mate's, reads them the same way for a project named by its path.
+  A write through a connection, such as an integration's, a panel's or the first mate's, has no project of its own, so it reads them for the repository its path names, on every kind of host.
+  A Bitbucket path that names its repository by UUID cannot be matched to a project in the app, so every Bitbucket project's working branch is protected on that write.
   That repository is read only for a write that names a branch, and one that cannot be read refuses the write.
   Other branches remain available, including their ref updates and deletion; git pushes remain governed by the task's brief, outside this gateway rule.
   Workflow operations, workflow-file edits on another branch, repository dispatches, other project settings, permissions, secrets, keys and hooks go through the same API.

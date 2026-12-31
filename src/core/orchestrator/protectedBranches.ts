@@ -1,4 +1,5 @@
 import { forgeOf } from "@shared/forge";
+import type { ApiProject } from "../forge/api";
 
 type NamedRepo = {
   id?: string;
@@ -23,6 +24,7 @@ export function routeWorkingBranches(
 ): () => Promise<readonly string[]> {
   return async () => {
     const named = repoNamedIn(path);
+    const bitbucketId = named?.owner.startsWith("{") || named?.name.startsWith("{");
     const live = tasks?.listLive() ?? [];
     const names = repos.list().flatMap((repo) => {
       const into = live
@@ -34,19 +36,21 @@ export function routeWorkingBranches(
       );
       if (branches.length === 0) return [];
       const parsed = forgeOf(repo.origin);
-      if (named) {
+      if (named && !bitbucketId) {
         if (!parsed.name || parsed.name.toLowerCase() !== named.name.toLowerCase()) return [];
         const owner = parsed.owner?.toLowerCase() ?? "";
         const askedOwner = named.owner.toLowerCase();
         const same = owner === askedOwner || owner.endsWith(`/${askedOwner}`);
         return same ? branches : [];
       }
-      // A GitLab route can use the project ID. That ID is not the
-      // origin path, and this guard does not read the project, so every
-      // registered GitLab working branch is protected on that write. The kind
-      // comes from the saved host: forgeOf without the known hosts reads
-      // GitLab on a company's own server as plain Git.
-      return gitlabProjectNumber(path) && repo.host?.kind === "gitlab" ? branches : [];
+      // A GitLab route can use the project ID, and a Bitbucket one UUIDs in
+      // braces. That ID is not the origin path, and this guard does not read
+      // the project, so every registered working branch on that kind of host
+      // is protected on that write. The kind comes from the saved host:
+      // forgeOf without the known hosts reads GitLab on a company's own
+      // server as plain Git.
+      const numbered = bitbucketId ? "bitbucket" : gitlabProjectNumber(path) && "gitlab";
+      return repo.host?.kind === numbered ? branches : [];
     });
     return [...new Set(names)];
   };
@@ -60,7 +64,7 @@ function gitlabProjectNumber(path: string): boolean {
   return Boolean(id && /^\d+$/.test(id) && parts[at + 2]?.toLowerCase() !== "repos");
 }
 
-function repoNamedIn(path: string): { owner: string; name: string } | undefined {
+export function repoNamedIn(path: string): ApiProject | undefined {
   const parts = path.split("?")[0]?.split("/").filter(Boolean).map(decodePart) ?? [];
   const lead = parts[0]?.toLowerCase();
   if ((lead === "repos" || lead === "repositories") && parts[1] && parts[2])
@@ -69,10 +73,10 @@ function repoNamedIn(path: string): { owner: string; name: string } | undefined 
     const slash = parts[1].lastIndexOf("/");
     return { owner: parts[1].slice(0, slash), name: parts[1].slice(slash + 1) };
   }
-  const projectsAt = parts.findIndex((part) => part.toLowerCase() === "projects");
-  const reposAt = parts.findIndex((part) => part.toLowerCase() === "repos");
-  if (projectsAt >= 0 && reposAt === projectsAt + 2 && parts[reposAt + 1])
-    return { owner: parts[projectsAt + 1] ?? "", name: parts[reposAt + 1] ?? "" };
+  const [, , , root, owner, repos, name] = parts;
+  if (lead !== "rest" || repos !== "repos" || !owner || !name) return undefined;
+  if (root === "projects") return { owner, name };
+  if (root === "users") return { owner: `~${owner}`, name };
   return undefined;
 }
 

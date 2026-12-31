@@ -90,4 +90,32 @@ describe("routeWorkingBranches", () => {
       ),
     ).resolves.toBeUndefined();
   });
+
+  it.each([
+    ["/repositories/%7B7c1e%7D/%7B9b2f%7D/src", ["staging", "beta"]],
+    ["/repositories/octo/%7B9b2f%7D/src", ["staging", "beta"]],
+    ["/repositories/octo/meter/src", ["staging"]],
+    ["/rest/api/latest/projects/~octo/repos/meter/browse", ["beta"]],
+    ["/rest/api/latest/users/octo/repos/meter/browse", ["beta"]],
+    ["/rest/api/latest/users/jane/repos/meter/browse", []],
+  ])("reads the working branches a Bitbucket write protects from %s", async (path, branches) => {
+    const list = () => [
+      {
+        origin: "https://bitbucket.org/octo/meter.git",
+        host: { kind: "bitbucket" },
+        workingBranch: "staging",
+      },
+      {
+        origin: "https://bitbucket.example.com/scm/~octo/meter.git",
+        host: { kind: "bitbucket" },
+        workingBranch: "beta",
+      },
+      {
+        origin: "https://github.com/examples/meter.git",
+        host: { kind: "github" },
+        workingBranch: "release",
+      },
+    ];
+    await expect(routeWorkingBranches({ list }, path)()).resolves.toEqual(branches);
+  });
 });

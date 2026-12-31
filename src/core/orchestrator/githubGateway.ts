@@ -41,7 +41,14 @@ import {
   smallerPage,
 } from "../forge";
 import { fieldsRefusal } from "../forge/answerFields";
-import { apiDialectAt, fromPlace, heldFrom, PlaceholderPathError, rawApiKind } from "../forge/api";
+import {
+  type ApiProject,
+  apiDialectAt,
+  fromPlace,
+  heldFrom,
+  PlaceholderPathError,
+  rawApiKind,
+} from "../forge/api";
 import { guardApiWrite } from "../forge/apiWriteGuard";
 import { callsByTask } from "../forge/callOwners";
 import { readingRun, runReadIn } from "../forge/hostCalls";
@@ -83,7 +90,7 @@ import {
   sentOnYesLine,
   sentOnYesWords,
 } from "./keptWriteYes";
-import { routeWorkingBranches } from "./protectedBranches";
+import { repoNamedIn, routeWorkingBranches } from "./protectedBranches";
 import { projectReadHeld, publicProjectRead } from "./readerPublicReads";
 import { KIND_REST, SentWrites, startsAnyRun, startsRun } from "./sentWrites";
 
@@ -232,8 +239,8 @@ export class GithubGatewayService {
       tasks: TaskService;
       repos: RepoRegistry;
       forgeFor: (repo: ForgeRepo | undefined, fallbackDir?: string) => Forge;
-      /** The github.com sign-in's forge, for a task whose project has no API, or none at all. */
-      accountForge?: (host?: string) => Forge;
+      /** A sign-in's own forge, github.com's unless named, at `project` where one is named. */
+      accountForge?: (host?: string, project?: ApiProject) => Forge;
       /** The host's permanent number for the account a sign-in key holds, where it named one. */
       accountOfSignIn?: (key: string) => string | undefined;
       /** The crewmate's check reading (`check_change` with no declaration). */
@@ -993,18 +1000,17 @@ export class GithubGatewayService {
    * repository itself, only when the write names a branch, and an unreadable
    * one refuses.
    */
-  private async guardProtected(
-    { forge, api, via }: Target,
-    route: ApiRoute,
-    body: unknown,
-  ): Promise<void> {
+  private async guardProtected(target: Target, route: ApiRoute, body: unknown): Promise<void> {
+    const { forge, api, via } = target;
     const kind = apiDialectAt(forge.kind, forge.host);
     const { repositoryId } = route;
     if (!kind || !(route.own || via === "account" || repositoryId !== undefined)) return;
     const { repos, tasks } = this.options;
     if (repositoryId === undefined) {
       const working = routeWorkingBranches(repos, route.path, tasks);
-      return guardApiWrite(kind, route, body, () => forge.defaultBranch(), working);
+      const named = via === "account" ? repoNamedIn(route.path) : undefined;
+      const holder = (named && this.options.accountForge?.(sendingSignIn(target), named)) ?? forge;
+      return guardApiWrite(kind, route, body, () => holder.defaultBranch(), working);
     }
     let read: ReturnType<NonNullable<ForgeApi["repositoryById"]>> | undefined;
     const named = () => {
