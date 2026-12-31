@@ -984,6 +984,11 @@ In a frame the four calls are actions (`PANEL_RAIL_ACTIONS`), and `collapsed` an
 The captain's answer on the plan for less memory at rest: "Let it go after a minute: saves about 60 MB; reopening it waits for it to load".
 The captain's later answer on the plan to cut idle CPU and memory at rest moved it to 15 seconds: "After 15 seconds at rest: 107 MB less, sooner; hidden panels reload more".
 A side panel's page that is out of sight with its body kept - collapsed or folded while it speaks for itself, off its rail by its own code or the project focus, or gathered into More - for 15 seconds while the window is at rest (`PANEL_LET_GO_MS`; the rail's own `useAtRest(PANEL_LET_GO_MS)`, 15 seconds with no pointer move, key, scroll, focus or press in a card's frame) is let go, so a page out of sight goes 15 seconds after the window was last touched; the stage's prepared card keeps its own minute (`PREPARED_REST_MS`): `Rail.tsx` stops drawing its body, so its frame and its renderer process end, while its chrome and what its code last said stay (`usePanelLetGo`, `src/renderer/src/plugins/panelLetGo.ts`).
+A panel whose own code decides whether it shows (`presence: { "code": true }`) is not let go before that code has called `rail.show` once:
+until it speaks,
+its page may not have run yet,
+holds no read to wake it,
+and could stay off its rail for good.
 Each panel that is born again keeps its own site and process (`docs/live-prototype-security.md`).
 The page is born again when the panel shows, when the window is touched, when one of the reads the page held live would deliver a value other than the last it drew, or when its own store slice changes: as the frame ends, `FrameMountSpec.onEnd` hands the reads it held (`FrameSubscriptions.liveReads`) and the extension whose store it was bound to, and the window watches the reads on the shared executor under the same grant (`watchReads`) and the store's changes (`watchStore`) until one moves.
 What the window keeps for a let-go page goes when it is born again or the panel leaves the rail.

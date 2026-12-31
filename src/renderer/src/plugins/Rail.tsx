@@ -303,7 +303,8 @@ export function PanelMount({
   const keepBody = speaks || folded || overflow;
   const outOfSight = collapsed || offRail || overflow;
   const bodyHidden = outOfSight && (keepBody || !collapsed) && content !== null;
-  const letGo = usePanelLetGo(panel.id, bodyHidden, resting);
+  const unsaid = panel.rail?.decides === true && said.shown === undefined;
+  const letGo = usePanelLetGo(panel.id, bodyHidden && !unsaid, resting);
   useKeptScroll(panel.id, letGo, content !== null);
   const summary = collapsed && speaks ? said.summary : null;
   const toggle = () => {
