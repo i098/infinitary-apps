@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { HostCapabilities } from "@core/host";
 import { afterEach, expect, it, vi } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
@@ -22,6 +23,7 @@ type Host = {
   env: string;
   api: string;
   origin: string;
+  lookalike: string;
   spellings: string[];
   unreadable: string;
   answersByPath: Record<string, unknown>;
@@ -43,6 +45,7 @@ const HOSTS: Record<string, Host> = {
     env: "INFINITARY_GITHUB_ENTERPRISE_API_URL",
     api: "https://api.github.test",
     origin: "https://github.example.com/octo/meter.git",
+    lookalike: "https://github.com/octo/meter.git",
     spellings: [
       "/repos/octo/meter",
       "repos/octo/meter",
@@ -78,6 +81,7 @@ const HOSTS: Record<string, Host> = {
     env: "INFINITARY_GITLAB_API_URL",
     api: "https://api.gitlab.test/api/v4",
     origin: "https://gitlab.com/octo/tools/meter.git",
+    lookalike: "https://gitlab.com/team/octo/tools/meter.git",
     spellings: ["/projects/octo%2Ftools%2Fmeter", "projects/octo%2ftools%2fmeter", "/projects/41"],
     unreadable: "/projects/octo%2Flocked",
     answersByPath: {
@@ -106,6 +110,7 @@ const HOSTS: Record<string, Host> = {
     env: "INFINITARY_BITBUCKET_API_URL",
     api: "https://api.bitbucket.test/2.0",
     origin: "https://bitbucket.org/octo/meter.git",
+    lookalike: "https://github.com/octo/meter.git",
     spellings: [
       "/repositories/octo/meter",
       "repositories/octo/meter",
@@ -142,6 +147,7 @@ const HOSTS: Record<string, Host> = {
     env: "INFINITARY_BITBUCKET_DATA_CENTER_URL",
     api: "https://bitbucket.example.test",
     origin: "https://bitbucket.example.com/scm/~octo/meter.git",
+    lookalike: "https://bitbucket.example.com/scm/octo/meter.git",
     spellings: [
       "/rest/MODULE/latest/projects/~octo/repos/meter",
       "rest/MODULE/latest/projects/~OCTO/repos/Meter",
@@ -213,14 +219,13 @@ async function home(host: Host) {
     push: () => {},
   });
   expect(await forges.signIns.signInWithKey(host)).toMatchObject({ ok: true });
-  seedProject(ctx.db, {
-    id: "repo-1",
-    name: "meter",
-    path: ctx.paths.fleetDir,
-    origin: host.origin,
-    addedAt: 1,
-  });
-  ctx.repos.configure("repo-1", { workingBranch: "staging" });
+  for (const [id, origin, workingBranch] of [
+    ["repo-1", host.origin, "staging"],
+    ["repo-2", host.lookalike, "draft"],
+  ] as const) {
+    seedProject(ctx.db, { id, name: id, path: join(ctx.paths.fleetDir, id), origin, addedAt: 1 });
+    ctx.repos.configure(id, { workingBranch });
+  }
   seedTask(ctx.tasks, {
     id: "task-1",
     title: "Fix",

@@ -113,6 +113,7 @@ describe("the write guard on a task's own branch", () => {
   it("refuses deleting the branch an open task of that project goes into", async () => {
     const protect = routeWorkingBranches(
       { list: () => [{ id: "repo-meter", origin: "https://github.com/examples/meter.git" }] },
+      { kind: "github", host: "github.com" },
       "/repos/examples/meter/git/refs/heads/hotfix",
       {
         listLive: () => [

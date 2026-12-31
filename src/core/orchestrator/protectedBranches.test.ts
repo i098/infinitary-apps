@@ -3,6 +3,12 @@ import type { ApiRoute } from "../forge/api";
 import { guardApiWrite, MERGE_WRITE_REFUSAL } from "../forge/apiWriteGuard";
 import { routeWorkingBranches } from "./protectedBranches";
 
+const GITHUB = { kind: "github", host: "github.com" } as const;
+const GITLAB = { kind: "gitlab", host: "gitlab.com" } as const;
+const COMPANY_GITLAB = { kind: "gitlab", host: "git.company.example" } as const;
+const BITBUCKET = { kind: "bitbucket", host: "bitbucket.org" } as const;
+const DATA_CENTER = { kind: "bitbucket", host: "bitbucket.example.com" } as const;
+
 const route = (rest: string): ApiRoute => ({
   method: "DELETE",
   write: true,
@@ -23,6 +29,7 @@ describe("routeWorkingBranches", () => {
           { origin: "https://github.com/examples/other.git", workingBranch: "release" },
         ],
       },
+      GITHUB,
       "/repos/examples/meter/git/refs/heads/staging",
     );
     await expect(
@@ -61,6 +68,7 @@ describe("routeWorkingBranches", () => {
           },
         ],
       },
+      COMPANY_GITLAB,
       "/projects/123/repository/branches/staging",
     );
     const numbered = (rest: string): ApiRoute => ({
@@ -92,30 +100,80 @@ describe("routeWorkingBranches", () => {
   });
 
   it.each([
-    ["/repositories/%7B7c1e%7D/%7B9b2f%7D/src", ["staging", "beta"]],
-    ["/repositories/octo/%7B9b2f%7D/src", ["staging", "beta"]],
-    ["/repositories/octo/meter/src", ["staging"]],
-    ["/rest/api/latest/projects/~octo/repos/meter/browse", ["beta"]],
-    ["/rest/api/latest/users/octo/repos/meter/browse", ["beta"]],
-    ["/rest/api/latest/users/jane/repos/meter/browse", []],
-  ])("reads the working branches a Bitbucket write protects from %s", async (path, branches) => {
+    [BITBUCKET, "/repositories/%7B7c1e%7D/%7B9b2f%7D/src", ["staging"]],
+    [BITBUCKET, "/repositories/octo/%7B9b2f%7D/src", ["staging"]],
+    [BITBUCKET, "/repositories/octo/meter/src", ["staging"]],
+    [DATA_CENTER, "/rest/api/latest/projects/~octo/repos/meter/browse", ["beta"]],
+    [DATA_CENTER, "/rest/api/latest/users/octo/repos/meter/browse", ["beta"]],
+    [DATA_CENTER, "/rest/api/latest/users/jane/repos/meter/browse", []],
+  ])("reads the working branches a write on %o protects from %s", async (at, path, branches) => {
     const list = () => [
       {
         origin: "https://bitbucket.org/octo/meter.git",
-        host: { kind: "bitbucket" },
+        host: { kind: "bitbucket", name: "bitbucket.org" },
         workingBranch: "staging",
       },
       {
         origin: "https://bitbucket.example.com/scm/~octo/meter.git",
-        host: { kind: "bitbucket" },
+        host: { kind: "bitbucket", name: "bitbucket.example.com" },
         workingBranch: "beta",
       },
       {
         origin: "https://github.com/examples/meter.git",
-        host: { kind: "github" },
+        host: { kind: "github", name: "github.com" },
         workingBranch: "release",
       },
     ];
-    await expect(routeWorkingBranches({ list }, path)()).resolves.toEqual(branches);
+    await expect(routeWorkingBranches({ list }, at, path)()).resolves.toEqual(branches);
+  });
+
+  // From the review of issue 1746: only the repository a write names decides what it protects.
+  it.each([
+    ["https://github.com/octo/meter.git", "github", "github.com", true],
+    ["https://github.example.com/octo/meter.git", "github", "github.example.com", false],
+    ["https://gitlab.com/octo/meter.git", "gitlab", "gitlab.com", false],
+    ["ssh://git@ssh.github.com:443/octo/meter.git", "git", "ssh.github.com", true],
+    ["ssh://git@ssh.github.com:443/team/meter.git", "git", "ssh.github.com", false],
+  ])(
+    "on a GitHub write to octo/meter, protects the branch of %s (%s): %s %s",
+    async (origin, kind, name, held) => {
+      const list = () => [{ origin, host: { kind, name }, workingBranch: "staging" }];
+      await expect(
+        routeWorkingBranches({ list }, GITHUB, "/repos/octo/meter/git/refs")(),
+      ).resolves.toEqual(held ? ["staging"] : []);
+    },
+  );
+
+  it.each([
+    [
+      GITLAB,
+      "/projects/octo%2Fmeter/repository/branches",
+      "https://gitlab.com/octo/meter.git",
+      true,
+    ],
+    [
+      GITLAB,
+      "/projects/octo%2Fmeter/repository/branches",
+      "https://gitlab.com/team/octo/meter.git",
+      false,
+    ],
+    [
+      DATA_CENTER,
+      "/rest/api/latest/projects/OPS/repos/meter/branches",
+      "https://bitbucket.example.com/scm/ops/meter.git",
+      true,
+    ],
+    [
+      DATA_CENTER,
+      "/rest/api/latest/projects/OPS/repos/meter/branches",
+      "ssh://git@bitbucket.example.com:7999/ops/meter.git",
+      true,
+    ],
+  ])("on %o, a write to %s protects the branch of %s: %s", async (at, path, origin, held) => {
+    const host = { kind: at.kind, name: at.host };
+    const list = () => [{ origin, host, workingBranch: "staging" }];
+    await expect(routeWorkingBranches({ list }, at, path)()).resolves.toEqual(
+      held ? ["staging"] : [],
+    );
   });
 });

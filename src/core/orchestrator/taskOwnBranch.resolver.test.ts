@@ -108,6 +108,7 @@ describe("one branch for every reader", () => {
           // The write guard protects it; the host default has a guard of its own.
           const protectedNames = await routeWorkingBranches(
             { list: () => [project] },
+            { kind: "github", host: "github.com" },
             `/repos/acme/meter/git/refs/heads/${expected}`,
             { listLive: () => [task] },
           )();

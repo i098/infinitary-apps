@@ -1007,7 +1007,7 @@ export class GithubGatewayService {
     if (!kind || !(route.own || via === "account" || repositoryId !== undefined)) return;
     const { repos, tasks } = this.options;
     if (repositoryId === undefined) {
-      const working = routeWorkingBranches(repos, route.path, tasks);
+      const working = routeWorkingBranches(repos, forge, route.path, tasks);
       const named = via === "account" ? repoNamedIn(route.path) : undefined;
       const holder = (named && this.options.accountForge?.(sendingSignIn(target), named)) ?? forge;
       return guardApiWrite(kind, route, body, () => holder.defaultBranch(), working);
@@ -1028,7 +1028,7 @@ export class GithubGatewayService {
         const { owner, name } = await named();
         // Encoded, since a GitLab project's groups hold slashes of their own.
         const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
-        return routeWorkingBranches(repos, path, tasks)();
+        return routeWorkingBranches(repos, forge, path, tasks)();
       },
     );
   }

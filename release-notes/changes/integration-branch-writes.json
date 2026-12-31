@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "settings",
       "title": "GitHub and Bitbucket integrations can write to a branch",
-      "body": "A write you allow through the GitHub or Bitbucket integration can create, change or delete a branch of any repository your sign-in reaches. Before, every write that named a branch was refused with The default branch could not be read. A write to the repository's default branch, or to your project's working branch, still needs the merge card.",
+      "body": "A write you allow through the GitHub or Bitbucket integration can create, change or delete a branch of any repository your sign-in reaches. Before, a write that named its repository by owner and name, and a branch in it, was refused with The default branch could not be read. A write to the repository's default branch, or to your project's working branch, still needs the merge card.",
       "noPicture": "Nothing on screen changes: the approval card looks as it did, and the allowed write is now sent.",
       "noDocsSite": "No page describes which branches an integration's write can reach, so nothing became untrue.",
       "provenance": { "origin": "change" }

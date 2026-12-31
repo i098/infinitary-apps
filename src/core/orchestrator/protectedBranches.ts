@@ -1,4 +1,5 @@
 import { forgeOf } from "@shared/forge";
+import { changeRequestHost, serverFactsAt } from "@shared/forgeKinds";
 import type { ApiProject } from "../forge/api";
 
 type NamedRepo = {
@@ -6,7 +7,7 @@ type NamedRepo = {
   origin?: string | null;
   workingBranch?: string | null;
   /** The registry's host, already resolved with the known hosts. */
-  host?: { kind: string } | null;
+  host?: { kind: string; name?: string | null } | null;
 };
 
 /** An open task as the guard reads it: its project and the branch its work goes into. */
@@ -19,12 +20,19 @@ type IntoTask = { repoId: string | null; shape?: { into?: string } | null };
  */
 export function routeWorkingBranches(
   repos: { list(): readonly NamedRepo[] },
+  at: { kind: string; host: string | null },
   path: string,
   tasks?: { listLive(): readonly IntoTask[] },
 ): () => Promise<readonly string[]> {
   return async () => {
     const named = repoNamedIn(path);
-    const bitbucketId = named?.owner.startsWith("{") || named?.name.startsWith("{");
+    const namedById = named
+      ? named.owner.startsWith("{") || named.name.startsWith("{")
+      : gitlabProjectNumber(path);
+    const page = ({ owner, name }: ApiProject) =>
+      (
+        serverFactsAt(at.kind, at.host)?.projectPage(owner, name) ?? `${owner}/${name}`
+      ).toLowerCase();
     const live = tasks?.listLive() ?? [];
     const names = repos.list().flatMap((repo) => {
       const into = live
@@ -35,22 +43,15 @@ export function routeWorkingBranches(
         (name): name is string => !!name,
       );
       if (branches.length === 0) return [];
-      const parsed = forgeOf(repo.origin);
-      if (named && !bitbucketId) {
-        if (!parsed.name || parsed.name.toLowerCase() !== named.name.toLowerCase()) return [];
-        const owner = parsed.owner?.toLowerCase() ?? "";
-        const askedOwner = named.owner.toLowerCase();
-        const same = owner === askedOwner || owner.endsWith(`/${askedOwner}`);
-        return same ? branches : [];
-      }
+      const livesElsewhere = changeRequestHost(repo.host?.kind) && repo.host?.name !== at.host;
+      if (livesElsewhere) return [];
       // A GitLab route can use the project ID, and a Bitbucket one UUIDs in
       // braces. That ID is not the origin path, and this guard does not read
-      // the project, so every registered working branch on that kind of host
-      // is protected on that write. The kind comes from the saved host:
-      // forgeOf without the known hosts reads GitLab on a company's own
-      // server as plain Git.
-      const numbered = bitbucketId ? "bitbucket" : gitlabProjectNumber(path) && "gitlab";
-      return repo.host?.kind === numbered ? branches : [];
+      // the project, so every registered working branch on that host is
+      // protected on that write.
+      if (namedById) return repo.host?.kind === at.kind ? branches : [];
+      const { owner, name } = forgeOf(repo.origin);
+      return named && owner && name && page({ owner, name }) === page(named) ? branches : [];
     });
     return [...new Set(names)];
   };
