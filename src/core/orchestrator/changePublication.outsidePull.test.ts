@@ -93,18 +93,26 @@ describe("a story saved before a pull request opened outside the app (INF-7519)"
 
   // INF-497, on a task's own report: an edit around a story the app never published there
   // wrote the story's surrounding text a second time under the description that held it.
-  it("open_change with around writes nothing to a description it has no published story on", async () => {
-    const held = "## Ticket\n\nCloses #12\n\nThe summary written by hand.";
-    const at = await storySavedThenOutsidePullRequest(held, { projectText: "## Ticket\n\nCloses #12" });
-    const answer = await at.service.publication.open("ab12cd34", {
-      title: "feat: share the story",
-      presentation: 1,
-      around: { from: "written by hand", to: "kept by hand" },
-    });
-    expect(answer).toContain("Nothing was sent");
-    expect(at.update).not.toHaveBeenCalled();
-    expect(at.forge.change?.body).toBe(held);
-  });
+  // Bounded over whether the description holds that text and whether the story brings any.
+  const template = "## Ticket\n\nCloses #12";
+  it.each(
+    [`${template}\n\nThe summary written by hand.`, "The summary written by hand."].flatMap(
+      (held) => [template, ""].map((projectText) => ({ held, projectText })),
+    ),
+  )(
+    "open_change with around writes nothing without a published story: %j",
+    async ({ held, projectText }) => {
+      const at = await storySavedThenOutsidePullRequest(held, { projectText });
+      const answer = await at.service.publication.open("ab12cd34", {
+        title: "feat: share the story",
+        presentation: 1,
+        around: { from: "written by hand", to: "kept by hand" },
+      });
+      expect(answer).toContain("Nothing was sent");
+      expect(at.update).not.toHaveBeenCalled();
+      expect(at.forge.change?.body).toBe(held);
+    },
+  );
 
   // A titled story meets the title automation chose: the goal's other outcome, a true refusal
   // naming a step that works.
