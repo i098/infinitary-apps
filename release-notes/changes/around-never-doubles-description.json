@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "around-never-doubles-description",
+      "reason": "Internal: a crewmate's edit around a story now sends nothing when no published story is on record, so it cannot repeat text in a pull request description; no screen or setting changes."
+    }
+  ]
+}

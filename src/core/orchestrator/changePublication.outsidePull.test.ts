@@ -91,6 +91,21 @@ describe("a story saved before a pull request opened outside the app (INF-7519)"
     expect(at.forge.change?.body?.startsWith(`${OUTSIDE}\n\nCloses #12\n\n${START}`)).toBe(true);
   });
 
+  // INF-497, on a task's own report: an edit around a story the app never published there
+  // wrote the story's surrounding text a second time under the description that held it.
+  it("open_change with around writes nothing to a description it has no published story on", async () => {
+    const held = "## Ticket\n\nCloses #12\n\nThe summary written by hand.";
+    const at = await storySavedThenOutsidePullRequest(held, { projectText: "## Ticket\n\nCloses #12" });
+    const answer = await at.service.publication.open("ab12cd34", {
+      title: "feat: share the story",
+      presentation: 1,
+      around: { from: "written by hand", to: "kept by hand" },
+    });
+    expect(answer).toContain("Nothing was sent");
+    expect(at.update).not.toHaveBeenCalled();
+    expect(at.forge.change?.body).toBe(held);
+  });
+
   // A titled story meets the title automation chose: the goal's other outcome, a true refusal
   // naming a step that works.
   it("open_change sends nothing to a pull request titled elsewhere, and the story with that title attaches", async () => {

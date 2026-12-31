@@ -643,9 +643,11 @@ export class ChangePresentations {
       : ledger.reconciled?.story === true;
     const findable = reviewed ? [...written, previousRegion] : written;
     const bodyFor = (region: string, current: ForgeChange | null): string => {
-      if (around && !current)
+      // With no story on record the write below appends projectText under the description,
+      // which may already hold it.
+      if (around && (!current || previousRegion === undefined))
         throw new PresentationAroundError(
-          `Nothing was sent: around changes the words around the story on an open ${words.change}. On its first publication, put them in the story's projectText.`,
+          `Nothing was sent: around changes the words around a story already published on an open ${words.change}, and none is on record. Publish the story without around first, with only words the description does not already hold in its projectText.`,
         );
       const replaced =
         current && previousRegion !== undefined

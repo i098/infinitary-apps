@@ -5722,9 +5722,10 @@ With the published revision, the host sends that published region, its content h
 A passage that is not there, because someone changed it since the crewmate read it, or that appears more than once sends nothing, and the answer quotes the words as they read now; an edit inside the story keeps the refusal above.
 On GitLab, a line of the new words that starts with a quick action escapes its slash like the author's prose, because only the captain's click, or their spoken yes on a call, merges.
 The read after the write confirms the story by its region as before; when the words around it differ from those sent, the answer says so rather than claiming them.
-Before the first publication the app has written no description, so the words go in `projectText`, and a pull request without a saved story takes `body` instead.
+With no published story on record, as before the first publication or on one opened outside the app, `around` sends nothing, since that publication appends `projectText` under a description that may already hold it.
+Before the first publication the words go in `projectText`, and a pull request without a saved story takes `body` instead.
 A home before `STORY_AROUND_SINCE` (10.1.0) would drop `around` and answer as if nothing was asked, so a work computer refuses the call to it and sends nothing.
-Evidence: `presentation.test.ts` and `changePresentations.words.test.ts` ("the words around a published story"), `changePublication.stories.test.ts` (open_change's answers) and `sessionHost.test.ts` (the older home).
+Evidence: `presentation.test.ts` and `changePresentations.words.test.ts` ("the words around a published story"), `changePublication.outsidePull.test.ts`, `changePublication.stories.test.ts` (open_change's answers) and `sessionHost.test.ts` (the older home).
 
 Missing or mismatched evidence holds the merge card and the final own-task merge boundary independently of checks and merge authority.
 The completion call gives `emit_card presentation` and one merge action, or omits actions for a note when the task merges on its own, without a second body, risk declaration or required-action list.
