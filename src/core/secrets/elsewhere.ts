@@ -163,12 +163,19 @@ export class SecretUsesElsewhere {
       case "status": {
         const before = this.formerlyOf.get(input.request);
         const was = before?.computer === context.computer.id && before.task === context.task;
-        return {
-          receipt:
-            owner && (mine(input.request) || was)
-              ? receipt(owner.requests.status(input.request))
-              : null,
-        };
+        if (!owner) return { receipt: null };
+        const found =
+          mine(input.request) || was
+            ? owner.requests.status(input.request)
+            : owner.requests.statusOfIntent(
+                taskIntent(context.task, `${context.computer.id}\u0000${input.request}`),
+              );
+        if (found?.state === "waiting" && !this.formerlyOf.has(found.request))
+          this.elsewhereOf.set(found.request, {
+            computer: context.computer.id,
+            task: context.task,
+          });
+        return { receipt: receipt(found) };
       }
       case "cancel": {
         if (!owner || !mine(input.request)) return { receipt: null };

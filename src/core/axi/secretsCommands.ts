@@ -275,7 +275,7 @@ for (const name of ["status", "cancel"] as const) {
     usage: `${name} <request>`,
     description:
       name === "status"
-        ? "Read a use's state and exit status without launching again, or an ask's, bring's or give's state, by the id it was made with."
+        ? "Read a use's state and exit status without launching again, by the request id in its receipt or the --id the task made it with, or an ask's, bring's or give's state, by the id it was made with."
         : "Withdraw unused permission, or a waiting ask, bring or give by its id; an operation already sent may still finish.",
     run: async (args, connection) => {
       if (args.positional.length !== 1 || !args.positional[0]) invalid();

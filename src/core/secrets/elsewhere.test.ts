@@ -211,6 +211,22 @@ describe("Secrets used from a computer that runs work", () => {
     expect(k.served()).toBe(0);
   });
 
+  it("answers a use still being checked by the request id its --id lookup told", async () => {
+    const h = home();
+    await h.settings.put(INPUT);
+    const there = workComputer(h.settings, BUILD_MAC);
+    const run = await program();
+    const k = stalledReads(h.custody);
+    const asked = there.inject(run.use("late"));
+    await vi.waitFor(() => expect(k.waiting()).toBe(1));
+    const found = await there.status("late");
+    expect(found?.state).toBe("waiting");
+    expect((await there.status(found!.request))?.state).toBe("waiting");
+    expect((await there.cancel(found!.request))?.state).toBe("waiting");
+    await k.wake();
+    expect((await asked).request).toBe(found!.request);
+  });
+
   it(
     "the home's card names the computer, and the approved program there receives the value once",
     BUDGET,
@@ -251,6 +267,17 @@ describe("Secrets used from a computer that runs work", () => {
         await h.settings.elsewhere(
           { task: "another-task", computer: BUILD_MAC },
           { op: "status", request: asked.request },
+        ),
+      ).toEqual({ receipt: null });
+      expect(await there.status("deploy")).toEqual({
+        request: asked.request,
+        state: "completed",
+        exitCode: 0,
+      });
+      expect(
+        await h.settings.elsewhere(
+          { task: "another-task", computer: BUILD_MAC },
+          { op: "status", request: "deploy" },
         ),
       ).toEqual({ receipt: null });
     },

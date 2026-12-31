@@ -191,6 +191,22 @@ function run(
 }
 
 describe("a Secrets ask that waits for the captain", () => {
+  it("reads a use back by the id its task made it with", async () => {
+    const f = fixture();
+    await f.put("release-key");
+    const w = await work();
+    const asked = await run(f, w, "upload", ["/bin/sh", w.script("upload.sh"), "--beta"]);
+    const command = f.settings.commandFor({ task: TASK });
+    const receipt = { request: asked.request, state: asked.state };
+    expect(await command.status("upload")).toEqual(receipt);
+    expect(await command.status(asked.request)).toEqual(receipt);
+    const other = f.settings.commandFor({ task: OTHER });
+    expect(await other.status("upload")).toBeUndefined();
+    expect(await other.status(JSON.stringify([TASK, "upload"]))).toBeUndefined();
+    expect(await command.status("never-used")).toBeUndefined();
+    await command.cancel(asked.request);
+  });
+
   it("can still be approved long after five minutes, and runs when no fact changed", async () => {
     const f = fixture();
     await f.put("release-key");

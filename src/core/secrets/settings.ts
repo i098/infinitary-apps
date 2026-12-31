@@ -1354,7 +1354,14 @@ export class SecretsSettings {
           ? { ...answer, privateCopy: true as const }
           : answer;
       },
-      status: async (request: string) => (await this.ready())?.requests.status(request),
+      status: async (request: string) => {
+        const owner = await this.ready();
+        if (!owner) return undefined;
+        return (
+          owner.requests.status(request) ??
+          owner.requests.statusOfIntent(taskIntent(context.task, request))
+        );
+      },
       ask: (input: SecretAskInput) => this.askToKeep(context.task, input),
       cancelAsk: (id: string) => this.cancelAsk(context.task, id),
       askStatus: (id: string) => this.asks.askStatus(context.task, id),

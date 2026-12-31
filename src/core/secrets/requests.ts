@@ -289,6 +289,7 @@ type Kept = {
   custody: CustodyWait;
   disposing?: boolean;
   notified?: UseReceipt;
+  preparing?: boolean;
 };
 
 /**
@@ -299,6 +300,7 @@ type Kept = {
  */
 export class SecretRequests {
   private readonly intents = new Map<string, Promise<Kept>>();
+  private readonly byIntent = new Map<string, Kept>();
   private readonly requests = new Map<string, Kept>();
   private readonly earlier = new Set<string>();
   private paused = false;
@@ -361,6 +363,7 @@ export class SecretRequests {
       this.requests.set(receipt.request, kept);
       this.earlier.add(receipt.request);
       this.intents.set(intent, Promise.resolve(kept));
+      this.byIntent.set(intent, kept);
     }
   }
 
@@ -509,7 +512,7 @@ export class SecretRequests {
     if (this.paused) return { request: randomUUID(), state: "unavailable" };
     let work = this.intents.get(intent);
     if (!work) {
-      work = this.track(this.prepare(prepare, digest, waits));
+      work = this.track(this.prepare(intent, prepare, digest, waits));
       this.intents.set(intent, work);
     }
     const kept = await work;
@@ -518,6 +521,7 @@ export class SecretRequests {
   }
 
   private async prepare(
+    intent: string,
     prepare: (request: string, expires: number) => Promise<Prepared | UseGone>,
     inputDigest: string,
     waits: boolean,
@@ -529,6 +533,8 @@ export class SecretRequests {
       receipt: { request: randomUUID(), state: "unavailable" },
     };
     this.requests.set(kept.receipt.request, kept);
+    this.byIntent.set(intent, kept);
+    kept.preparing = true;
     try {
       const prepared = await kept.custody.run(() =>
         prepare(kept.receipt.request, this.window(kept)),
@@ -545,6 +551,8 @@ export class SecretRequests {
     } catch {
       // Backend errors may contain values; never serialize their text.
       kept.receipt.state = "unavailable";
+    } finally {
+      delete kept.preparing;
     }
     return kept;
   }
@@ -577,8 +585,17 @@ export class SecretRequests {
   }
 
   status(request: string): UseReceipt | undefined {
-    const kept = this.requests.get(request);
-    return kept ? this.view(kept) : undefined;
+    return this.read(this.requests.get(request));
+  }
+
+  statusOfIntent(intent: string): UseReceipt | undefined {
+    return this.read(this.byIntent.get(intent));
+  }
+
+  private read(kept: Kept | undefined): UseReceipt | undefined {
+    if (!kept) return undefined;
+    const receipt = this.view(kept);
+    return kept.preparing ? { ...receipt, state: "waiting" } : receipt;
   }
 
   /** Whether a use was refused because a secret it names is no longer kept. */
@@ -622,7 +639,7 @@ export class SecretRequests {
       this.notify(kept);
     }
     // Already sent is not reported as cancelled; it may have external effects.
-    return this.view(kept);
+    return this.read(kept);
   }
 
   /** A trusted human refusal ends the intent; repeating its command does not ask again. */

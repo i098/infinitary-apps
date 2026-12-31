@@ -139,6 +139,54 @@ describe("Secrets operation authority (disposable adapters only)", () => {
     expect(f.execute).not.toHaveBeenCalled();
   });
 
+  it("answers status by the intent while its preparation is pending", async () => {
+    const f = fixture();
+    let finish!: () => void;
+    let begin!: () => void;
+    const began = new Promise<void>((resolve) => {
+      begin = resolve;
+    });
+    const preparation = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    f.backend.prepare = async () => {
+      begin();
+      await preparation;
+      return f.prepared;
+    };
+    const submission = f.owner.inject(input);
+    await began;
+    const pending = f.owner.statusOfIntent(input.id);
+    expect(pending?.state).toBe("waiting");
+    expect(f.owner.status(pending!.request)?.state).toBe("waiting");
+    expect(f.owner.status(input.id)).toBeUndefined();
+    expect(f.owner.statusOfIntent("unknown-intent")).toBeUndefined();
+    finish();
+    const receipt = await submission;
+    expect(pending?.request).toBe(receipt.request);
+    expect(f.owner.statusOfIntent(input.id)).toEqual(receipt);
+    expect(f.owner.status(receipt.request)).toEqual(receipt);
+  });
+
+  it("answers status by the intent for a use restored after a restart", () => {
+    const f = fixture();
+    const receipt = { request: "restored-request", state: "completed" as const, exitCode: 0 };
+    f.backend.restored = () => [{ intent: input.id, inputDigest: "digest", receipt }];
+    const owner = new SecretRequests(f.backend);
+    expect(owner.statusOfIntent(input.id)).toEqual(receipt);
+    expect(owner.status(input.id)).toBeUndefined();
+  });
+
+  it("answers unavailable by the intent once its preparation failed", async () => {
+    const f = fixture();
+    f.backend.prepare = async () => {
+      throw new Error("preparation failed");
+    };
+    const receipt = await f.owner.inject(input);
+    expect(receipt.state).toBe("unavailable");
+    expect(f.owner.statusOfIntent(input.id)).toEqual(receipt);
+  });
+
   it.each(["cancelled", "expired", "invalidated"] as const)(
     "never launches a %s request",
     async (state) => {

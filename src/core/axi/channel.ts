@@ -1483,12 +1483,12 @@ export class AxiChannel {
           if (bring) return { bring };
           const give = await secrets.giveStatus?.(id);
           if (give) return { give };
-          const receipt = await secrets.status(id);
-          if (receipt) return receiptAnswer(receipt);
           // An ask answers by the id it was asked with: waiting, or how it ended, never a value.
           const ask = await secrets.askStatus?.(id);
           if (ask)
             return ask.state === "waiting" ? { ask, help: SECRET_ASK_WORDS.waiting } : { ask };
+          const receipt = await secrets.status(id);
+          if (receipt) return receiptAnswer(receipt);
           return {
             unknown: id,
             help:

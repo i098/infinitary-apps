@@ -63,7 +63,14 @@ On an older one, `inject`, `status` and `cancel` answer `unavailable` with a fix
 The example neither approves that script nor reads a secret.
 The channel adds the calling shell's working folder as the request's working directory, which the recipient binds like any other fact and which never grants authority.
 A request may name a slash-rooted folder or a fully qualified Windows drive path; the recipient checks the folder on the computer where the program would run.
-`status <request>` reads a receipt and never executes again, or a bring's or an ask's state by the id it was made with; an id the task never used answers `unknown` with words saying so, never a bare `unavailable` (`SECRETS_STATUS_WORDS`, `commandWords.ts`).
+`status <request>` reads a receipt and never executes again,
+by the request id in the receipt or the `--id` the task's own inject was made with,
+or a bring's,
+give's or ask's state by the id it was made with;
+an id the task never used answers `unknown` with words saying so,
+never a bare `unavailable` (`SECRETS_STATUS_WORDS`,
+`commandWords.ts`).
+A use still being checked answers `waiting`; on a work computer the home knows it only after that computer has bound its files.
 `cancel <request>` withdraws unused authority.
 `check --env '<references>' -- <program> [args...]` is the crew's pre-check (see "The crew's pre-check").
 Both take the program and its arguments only after `--`: a word before `--`, a missing `--` or no program refuses with exit 2 before anything reaches Secrets, naming the first stray word and saying to quote a value with spaces as one word (`programAfterDash`, `src/core/axi/cli.ts`).
