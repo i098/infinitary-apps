@@ -175,7 +175,6 @@ const CASES: WordsCases<CrewmateJobWakeKind> = {
     },
   ],
   // INF-11418: a lab run's demand and run time from a line journal, with a quiet stretch added.
-  // #1905, part 2: a run busy in a container reads as quiet, so the words say what is not counted.
   "heavy-run-quiet": [
     {
       name: "a run that has a saved admission time, with many waiting",
