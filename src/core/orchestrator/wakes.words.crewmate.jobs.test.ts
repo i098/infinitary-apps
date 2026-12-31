@@ -175,6 +175,7 @@ const CASES: WordsCases<CrewmateJobWakeKind> = {
     },
   ],
   // INF-11418: a lab run's demand and run time from a line journal, with a quiet stretch added.
+  // #1905, part 2: a run busy in a container reads as quiet, so the words say what is not counted.
   "heavy-run-quiet": [
     {
       name: "a run that has a saved admission time, with many waiting",
@@ -190,7 +191,7 @@ const CASES: WordsCases<CrewmateJobWakeKind> = {
         },
       },
       words:
-        "Your heavy run 32bfca7f-d888-459c-89b7-fe6e0e183810 on Mac mini has used almost no processor for 10m while 36 other runs wait in its line. It holds 1 processor and 2.40 GB declared and has run 1h 35m. If its program is stuck or waiting on something that will not come, end it with `infinitary-load-axi cancel 32bfca7f-d888-459c-89b7-fe6e0e183810` and say so in your next report; if it is still making progress, leave it running. The app stopped nothing.",
+        "Your heavy run 32bfca7f-d888-459c-89b7-fe6e0e183810 on Mac mini has used almost no processor for 10m while 36 other runs wait in its line. It holds 1 processor and 2.40 GB declared and has run 1h 35m. The app counts only programs in the run's own process group, not work it waits on elsewhere, such as in a container or a simulator, so check that work first. If its program is stuck or waiting on something that will not come, end it with `infinitary-load-axi cancel 32bfca7f-d888-459c-89b7-fe6e0e183810` and say so in your next report; if it is still making progress, leave it running. The app stopped nothing.",
     },
     {
       name: "a run with no saved admission time and one run waiting",
@@ -205,7 +206,7 @@ const CASES: WordsCases<CrewmateJobWakeKind> = {
         },
       },
       words:
-        "Your heavy run 32bfca7f-d888-459c-89b7-fe6e0e183810 on This computer has used almost no processor for 11m while 1 other run waits in its line. It holds 4 processors and 8.00 GB declared. If its program is stuck or waiting on something that will not come, end it with `infinitary-load-axi cancel 32bfca7f-d888-459c-89b7-fe6e0e183810` and say so in your next report; if it is still making progress, leave it running. The app stopped nothing.",
+        "Your heavy run 32bfca7f-d888-459c-89b7-fe6e0e183810 on This computer has used almost no processor for 11m while 1 other run waits in its line. It holds 4 processors and 8.00 GB declared. The app counts only programs in the run's own process group, not work it waits on elsewhere, such as in a container or a simulator, so check that work first. If its program is stuck or waiting on something that will not come, end it with `infinitary-load-axi cancel 32bfca7f-d888-459c-89b7-fe6e0e183810` and say so in your next report; if it is still making progress, leave it running. The app stopped nothing.",
     },
   ],
   // INF-17878: the voice run of SCR-3109 past four times its ask, and the captain's "like asking

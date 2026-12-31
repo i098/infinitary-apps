@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "quiet-run-outside-work",
+      "reason": "Changes only what a crewmate is told: the notice that its heavy run has used almost no processor now says that work outside the run's own process group, such as in a container or a simulator, is not counted. When the notice comes and what a person sees are unchanged."
+    }
+  ]
+}

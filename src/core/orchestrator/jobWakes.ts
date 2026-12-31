@@ -583,5 +583,5 @@ function renderQuietRun(facts: QuietRunFacts): string {
   // i18n-exempt: a wake served to the crewmate, never shown to a person
   const waits = facts.waiting === 1 ? "1 other run waits" : `${facts.waiting} other runs wait`;
   // i18n-exempt: a wake served to the crewmate, never shown to a person
-  return `Your heavy run ${facts.hold} on ${facts.label} has used almost no processor for ${formatDurationShort(facts.quietMs)} while ${waits} in its line. It holds ${processors} and ${memory} declared${ran}. If its program is stuck or waiting on something that will not come, end it with \`${LOAD_COMMAND} cancel ${facts.hold}\` and say so in your next report; if it is still making progress, leave it running. The app stopped nothing.`;
+  return `Your heavy run ${facts.hold} on ${facts.label} has used almost no processor for ${formatDurationShort(facts.quietMs)} while ${waits} in its line. It holds ${processors} and ${memory} declared${ran}. The app counts only programs in the run's own process group, not work it waits on elsewhere, such as in a container or a simulator, so check that work first. If its program is stuck or waiting on something that will not come, end it with \`${LOAD_COMMAND} cancel ${facts.hold}\` and say so in your next report; if it is still making progress, leave it running. The app stopped nothing.`;
 }
