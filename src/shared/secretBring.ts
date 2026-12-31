@@ -146,6 +146,7 @@ export const SECRET_BRING_CARD_WORDS = {
   unavailable: "Secrets could not keep this now. Nothing was kept; try again.",
   gone: "This card no longer asks. Nothing was kept.",
   closed: "The task that asked has closed, so nothing was kept.",
+  stale: () => m.secretsAskStale(),
   /**
    * A bring that hands kept keys, pressed in a window or phone that sent no
    * signed approval: from before signed brings, or not set up to approve.

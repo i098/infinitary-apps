@@ -1118,6 +1118,18 @@ export class SecretBrings {
     const state = owner ? await owner.status().catch(() => "unavailable" as const) : null;
     if (!owner || state !== "available")
       return { brought: false, words: state === "locked" ? words.locked : words.unavailable };
+    const savedSince = (entries: Awaited<ReturnType<ProtectedSecrets["metadata"]>>) => {
+      const kept = entries.filter((one) => one.discoverable);
+      return new Map(
+        rows.flatMap((row) => {
+          if (row.replaces || row.cannot) return [];
+          const now = this.row(row.id, row.source, row.name, row.place, kept);
+          return now.replaces ? [[row.id, now] as const] : [];
+        }),
+      );
+    };
+    const entries = await owner.metadata().catch(() => undefined);
+    if (!entries) return { brought: false, words: words.unavailable };
     // Recheck after the awaits: another press, withdrawal or expiry may have won.
     if (
       this.running.has(bring.key) ||
@@ -1125,6 +1137,17 @@ export class SecretBrings {
       !this.taskStillOpen(bring)
     )
       return { brought: false, words: words.gone };
+    const nowKept = savedSince(entries);
+    if ([...picked].some((id) => nowKept.has(id))) {
+      const next = {
+        ...bring,
+        rows: rows.map((row) => nowKept.get(row.id) ?? { ...row, ticked: picked.has(row.id) }),
+      };
+      this.book.put(next);
+      this.raise(next);
+      if (next.unlocks) this.options.changed();
+      return { brought: false, words: words.stale() };
+    }
     // Spent before anything runs, so a second press in flight does nothing.
     this.running.add(bring.key);
     for (const [id, one] of this.offers) if (one.key === bring.key) this.offers.delete(id);
@@ -1134,7 +1157,7 @@ export class SecretBrings {
     try {
       const chosen = rows.filter((row) => picked.has(row.id));
       const taken = [
-        ...(await owner.metadata()).map((entry) => entry.ref),
+        ...entries.map((entry) => entry.ref),
         ...namedSecrets(owner.authority()),
         ...owner.history().flatMap((item) => item.secrets),
       ];
@@ -1175,6 +1198,7 @@ export class SecretBrings {
         values = read.values;
       }
       const secrets: BroughtSecret[] = [];
+      const keptMeanwhile = savedSince(await owner.metadata().catch(() => entries));
       for (const row of rows) {
         const out = { name: row.name, place: row.place };
         if (!picked.has(row.id)) {
@@ -1188,6 +1212,10 @@ export class SecretBrings {
         }
         if (!Buffer.isBuffer(value)) {
           secrets.push({ ...out, outcome: value });
+          continue;
+        }
+        if (keptMeanwhile.has(row.id)) {
+          secrets.push({ ...out, outcome: "changed" });
           continue;
         }
         const written = await owner

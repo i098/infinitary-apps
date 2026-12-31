@@ -1,7 +1,14 @@
-import { chmodSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
-import { secretBringRows } from "@shared/secretBring";
+import { SECRET_BRING_CARD_WORDS, secretBringRows } from "@shared/secretBring";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { untilReleased } from "../../../tests/helpers/heldProgram";
@@ -371,6 +378,153 @@ describe("bringing secrets from another tool", () => {
       );
     },
   );
+
+  it(
+    "shows Replace for a secret saved while the card waited, and keeps nothing until the next press",
+    BUDGET,
+    async () => {
+      const f = await fixture();
+      const av = tool(
+        f.project,
+        "av",
+        `echo run >> runs.log; printf 'FIRST=%s\\0SECOND=%s\\0' '${MARKER}' '${OTHER}'`,
+      );
+      const runs = () => {
+        const log = join(f.project, "runs.log");
+        return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").length : 0;
+      };
+      const ask = {
+        secrets: [{ name: "FIRST" }, { name: "SECOND", as: "Second key", place: "staging" }],
+      };
+      const save = (ref: string, environment: string) =>
+        f.owner.putSecret(ref, "Second key", Buffer.from("typed-invented"), {
+          discoverable: true,
+          environment,
+        });
+      const kept = async () =>
+        (await f.owner.metadata()).map(({ ref, version }) => ({ ref, version }));
+
+      await f.command.bring(bring({ run: [av], folder: f.project }, ask));
+      const stale = f.offer();
+      expect(stale.rows.map((row) => row.ticked)).toEqual([true, true]);
+      await save("elsewhere", "production");
+      await save("typed", "staging");
+      const picked = stale.rows.map((row) => row.id);
+
+      expect(await f.brings.bringInto({ pass: stale.pass, picked })).toEqual({
+        brought: false,
+        words: SECRET_BRING_CARD_WORDS.stale(),
+      });
+      expect(runs()).toBe(0);
+      expect(f.heard).toEqual([]);
+      expect(f.command.bringStatus("av")).toEqual({ bring: "av", state: "waiting" });
+      expect(await kept()).toEqual([
+        { ref: "elsewhere", version: 1 },
+        { ref: "typed", version: 1 },
+      ]);
+      const shown = f.offer();
+      expect(shown.rows).toMatchObject([
+        { name: "FIRST", ticked: true },
+        { name: "Second key", ticked: false, replaces: { ref: "typed", version: 1 } },
+      ]);
+      expect(shown.rows[0]?.replaces).toBeUndefined();
+      expect(await f.brings.bringInto({ pass: stale.pass, picked })).toEqual({
+        brought: false,
+        words: SECRET_BRING_CARD_WORDS.gone,
+      });
+
+      const ticked = shown.rows.filter((row) => row.ticked).map((row) => row.id);
+      expect(await f.brings.bringInto({ pass: shown.pass, picked: ticked })).toEqual({
+        brought: true,
+      });
+      expect(runs()).toBe(1);
+      expect(f.heard.at(-1)?.ended).toMatchObject({
+        state: "kept",
+        secrets: [
+          { name: "FIRST", outcome: "kept" },
+          { name: "Second key", outcome: "skipped" },
+        ],
+      });
+      expect(await f.delivered("typed", "typed-invented")).toMatchObject({ exitCode: 0 });
+
+      await f.owner.forgetSecret("typed");
+      await f.command.bring(bring({ run: [av], folder: f.project }, ask, "again"));
+      const before = f.offer();
+      await save("typed", "staging");
+      await f.brings.bringInto({ pass: before.pass, picked: [before.rows[1]?.id ?? ""] });
+      const replace = f.offer();
+      await f.brings.bringInto({ pass: replace.pass, picked: [replace.rows[1]?.id ?? ""] });
+      expect(f.heard.at(-1)?.ended).toMatchObject({
+        state: "kept",
+        secrets: [
+          { name: "FIRST", outcome: "skipped" },
+          { name: "Second key", outcome: "kept", ref: "typed" },
+        ],
+      });
+      expect((await kept()).filter((one) => one.ref === "typed")).toHaveLength(1);
+      expect(await f.delivered("typed", OTHER)).toMatchObject({ exitCode: 0 });
+    },
+  );
+
+  it(
+    "holds what a read found while the card comes back with Replace, without reading again",
+    BUDGET,
+    async () => {
+      const f = await fixture();
+      const env = join(f.project, ".env");
+      writeFileSync(env, `API_KEY=${MARKER}\n`);
+      await f.command.bring({
+        id: "dotenv",
+        reason: "Keep the project's .env keys in Secrets",
+        from: { tool: ".env file", source: { file: env }, reads: "lines" },
+      });
+      await f.press("Read it");
+      const read = f.offer();
+      await f.owner.putSecret("typed", "API_KEY", Buffer.from("typed-invented"), {
+        discoverable: true,
+      });
+      writeFileSync(env, "API_KEY=changed-after-the-read\n");
+      await f.brings.bringInto({ pass: read.pass, picked: ["s1"] });
+      const shown = f.offer();
+      expect(shown.rows).toMatchObject([
+        { name: "API_KEY", ticked: false, replaces: { ref: "typed", version: 1 } },
+      ]);
+      await f.brings.bringInto({ pass: shown.pass, picked: ["s1"] });
+      expect(f.heard.at(-1)?.ended).toMatchObject({
+        state: "kept",
+        secrets: [{ name: "API_KEY", outcome: "kept", ref: "typed" }],
+      });
+      expect(await f.owner.metadata()).toHaveLength(1);
+      expect(await f.delivered("typed")).toMatchObject({ exitCode: 0 });
+    },
+  );
+
+  it("leaves alone a secret saved while the program ran", BUDGET, async () => {
+    const f = await fixture();
+    const av = tool(
+      f.project,
+      "av",
+      `touch started; while [ ! -e go ]; do sleep 0.02; done; printf 'FIRST=%s\\0' '${MARKER}'`,
+    );
+    await f.command.bring(
+      bring({ run: [av], folder: f.project }, { secrets: [{ name: "FIRST" }] }),
+    );
+    const { pass } = f.offer();
+    const pressed = f.brings.bringInto({ pass, picked: ["s1"] });
+    await vi.waitFor(() => expect(existsSync(join(f.project, "started"))).toBe(true), 10_000);
+    await f.owner.putSecret("typed", "FIRST", Buffer.from("typed-invented"), {
+      discoverable: true,
+    });
+    writeFileSync(join(f.project, "go"), "");
+    expect(await pressed).toEqual({ brought: true });
+    expect(f.heard.at(-1)?.ended).toEqual({
+      bring: "av",
+      state: "kept",
+      secrets: [{ name: "FIRST", place: "", outcome: "changed" }],
+    });
+    expect((await f.owner.metadata()).map((one) => one.ref)).toEqual(["typed"]);
+    expect(await f.delivered("typed", "typed-invented")).toMatchObject({ exitCode: 0 });
+  });
 
   it("runs nothing when the program changed after the card showed it", BUDGET, async () => {
     const f = await fixture();

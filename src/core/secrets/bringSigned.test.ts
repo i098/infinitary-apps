@@ -39,6 +39,7 @@ function home() {
   const cards: Raised[] = [];
   const heard: SecretBringEnded[] = [];
   let confirms = 0;
+  let changes = 0;
   const settings: SecretsSettings = new SecretsSettings({
     open: (initialize) =>
       ProtectedSecrets.open({
@@ -69,7 +70,9 @@ function home() {
       cards.push(card);
     },
     withdraw: () => {},
-    changed: () => {},
+    changed: () => {
+      changes += 1;
+    },
     brought: (_task, ended) => {
       heard.push(ended);
     },
@@ -153,7 +156,17 @@ function home() {
     return { device: DEVICE, generation: 1, nonce: waiting.nonce, signature };
   };
   const kept = async () => (await settings.view()).entries.map((entry) => entry.label).sort();
-  return { settings, brings, heard, enroll, keyBring, signed, kept, confirms: () => confirms };
+  return {
+    settings,
+    brings,
+    heard,
+    enroll,
+    keyBring,
+    signed,
+    kept,
+    confirms: () => confirms,
+    changes: () => changes,
+  };
 }
 
 describe("a bring that hands a kept key to its program, approved where it is pressed", () => {
@@ -204,6 +217,47 @@ describe("a bring that hands a kept key to its program, approved where it is pre
       expect(await h.brings.bringInto({ pass, picked: ["s1"] })).toEqual({ brought: true });
       expect(h.confirms()).toBe(before + 1);
       expect(ran()).toBe(true);
+      expect(await h.kept()).toEqual(["Vault unlock", "login"]);
+    },
+  );
+
+  it(
+    "asks the phone again, with nothing run, when a secret of that name was saved while the card waited",
+    BUDGET,
+    async () => {
+      const h = home();
+      await h.enroll();
+      const { pass, ran } = await h.keyBring();
+      await h.settings.put({
+        label: "login",
+        value: "typed-invented",
+        expectedVersion: 0,
+        expectedRevision: null,
+        environment: "",
+      });
+      const from = { view: "paired-phone" };
+      const changes = h.changes();
+      const first = await h.signed();
+      expect(
+        await asAView(() => h.brings.bringInto({ pass, picked: ["s1"], decision: first }), from),
+      ).toEqual({ brought: false, words: SECRET_BRING_CARD_WORDS.stale() });
+      expect(ran()).toBe(false);
+      expect(h.heard).toEqual([]);
+      expect(h.changes()).toBe(changes + 1);
+
+      const again = (await h.settings.approvals(DEVICE)).brings?.[0]?.pass ?? "";
+      expect(again).not.toBe(pass);
+      const second = await h.signed();
+      expect(
+        await asAView(
+          () => h.brings.bringInto({ pass: again, picked: ["s1"], decision: second }),
+          from,
+        ),
+      ).toEqual({ brought: true });
+      expect(ran()).toBe(true);
+      expect(h.heard).toMatchObject([
+        { state: "kept", secrets: [{ name: "login", outcome: "kept", version: 2 }] },
+      ]);
       expect(await h.kept()).toEqual(["Vault unlock", "login"]);
     },
   );
