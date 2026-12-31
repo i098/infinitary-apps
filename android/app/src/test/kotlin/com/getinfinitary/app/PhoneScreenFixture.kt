@@ -121,6 +121,7 @@ abstract class PhoneScreenFixture {
         measures: (() -> Boolean)? = null,
         windows: () -> Int = { 0 },
         access: String = "full",
+        held: String? = null,
         /** The window's folds, in its pixels, as Jetpack WindowManager would report them, and this device's layout choices. */
         folds: List<WindowFold> = emptyList(),
         foldPrefs: PhoneFoldPrefs? = null,
@@ -148,7 +149,7 @@ abstract class PhoneScreenFixture {
         until { computer.sent.isNotEmpty() }
         computer.welcome(seq = 0, catchUp = "reload", access = access, changes = changes)
         // The stand-in answers each first read as it arrives; the reach waits on all of them.
-        until { computer.answer(cards); session.reach.value == PhoneReach.InReach }
+        until { computer.answer(cards, held = held); session.reach.value == PhoneReach.InReach }
         return session
     }
 

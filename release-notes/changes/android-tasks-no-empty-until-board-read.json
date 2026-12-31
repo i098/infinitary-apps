@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "android-tasks-no-empty-until-board-read",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Tasks on Android no longer says \"No tasks yet.\" while your tasks load",
+      "body": "On an Android phone, Tasks said \"No tasks yet.\" until your computer's task list arrived, which could take many seconds on a slow connection. It now says so only once the list has arrived and is empty, as on the iPhone.",
+      "noPicture": "The wrong line showed only while the task list was on its way; the list itself looks the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -42,9 +42,10 @@ class StandInComputer(private val served: Map<String, JsonElement> = emptyMap())
         "laterChanges" to laterChanges,
     )
 
-    /** Answers every read the phone has out, as a computer holding `cards` does, or, with `only`, the reads on that channel. */
-    fun answer(cards: JsonElement = home, only: String? = null) {
+    /** Answers every read the phone has out, as a computer holding `cards` does, or, with `only`, the reads on that channel, and leaves those on `held` unanswered. */
+    fun answer(cards: JsonElement = home, only: String? = null, held: String? = null) {
         for (read in invokes) {
+            if (held != null && read["channel"].text == held) continue
             if (only != null && read["channel"].text != only || !answered.add(read["id"].whole)) continue
             val value: JsonElement = served[read["channel"].text] ?: when (read["channel"].text) {
                 PhoneContract.cards -> cards

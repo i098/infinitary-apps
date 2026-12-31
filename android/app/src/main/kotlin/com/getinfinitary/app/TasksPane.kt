@@ -322,6 +322,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
             return@Column
         }
         if (list.isEmpty) {
+            if (list.board == null && query.isEmpty()) return@Column
             Box(Modifier.fillMaxWidth().padding(PhoneTheme.space5), contentAlignment = Alignment.Center) {
                 Text(
                     if (query.isNotEmpty() || tag != null) PhoneMessages.`phoneTasksNoMatch`() else PhoneMessages.`phoneTasksEmpty`(),
