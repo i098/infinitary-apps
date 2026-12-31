@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "unlisted-model-wait",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A task now says when its custom connection no longer lists its model",
+      "body": "The task's record names the missing model and waits, instead of sitting idle with no reason. Switch the task to a listed model, or list the model again, and your waiting messages go out.",
+      "noPicture": "A new line in the task's record; no control or layout changes.",
+      "noDocsSite": "No setting or control changes; the task's record says what to do.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

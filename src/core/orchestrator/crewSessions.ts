@@ -1136,6 +1136,22 @@ export class CrewSessions {
     // only reattaches to what is held there. A move's, and an older
     // computer's, which may reattach or open anew, are checked as new.
     const creation = !reattaching;
+    if (
+      creation &&
+      !move &&
+      !rerouted &&
+      asked.model &&
+      isCustomApiProvider(asked.model.provider) &&
+      attachment.accountId &&
+      this.core.options.accounts?.offersModel?.(
+        attachment.accountId,
+        asked.model,
+        local ? null : machine,
+      ) === false
+    ) {
+      this.core.moves.waitForUnlisted(record.id, asked.model, machine);
+      throw new ModelWaitError(this.core.moves.modelWaitWords(record.id));
+    }
     // Asked again with nothing awaited before the crewmate is registered: this
     // open waited for its turn and its readings, and a move sees no crewmate
     // to wait for until then, so it may have taken the stay meanwhile.

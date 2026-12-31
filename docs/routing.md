@@ -142,6 +142,11 @@ What each use does while it waits:
 Automatic placement says `LEVELS_WAIT` when every computer it asked was refused for its model and each for this reason, and otherwise the model wait.
 A task it already chose a computer for waits there with the same words.
 
+## A model its custom connection no longer lists
+
+A reopen that would ask a custom connection for a model the connection's list no longer holds opens nothing: the task's lane holds, and its timeline and feed say once which model is gone.
+It opens once the connection lists that model again or the task is switched to another.
+
 ## A model that left every level
 
 A running task's next conversation - a reopen after a quit, the restart after the model's context limit or repeated refusals, a reopen on a computer that runs work after that computer restarted, or the conversation a move to another computer opens there - asks for the model of its newest routing choice only while routing would still place that model where the conversation opens (`Router.holdsAtALevel`): a level in Settings → Intelligence → Models holds it, a Settings pin names it, or, while the starter map or the listed models stand in for placements of the person's own (`ModelSlots.routable`'s `placed`), those defaults include it among the models that computer's accounts serve.

@@ -72,6 +72,7 @@
   "crewmateModelSwitchedFirstmate": "一等航海士が {from} から {to} に切り替えました",
   "crewmateModelSwitchedProviderCaptain": "あなたが {from} から {provider} の {to} に切り替えました",
   "crewmateModelSwitchedProviderFirstmate": "一等航海士が {from} から {provider} の {to} に切り替えました",
+  "crewmateModelUnlisted": "{left} はカスタム接続のモデル一覧にもうないため、一覧に戻るか、このタスクのモデルを切り替えるまで待ちます",
   "crewmateMoreLines": {
     "plural": "count",
     "other": "+{count}行"

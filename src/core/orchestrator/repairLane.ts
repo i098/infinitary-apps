@@ -259,7 +259,14 @@ export function laneOnReplace(
 ): ConversationLane {
   const { next: _next, ...served } = current;
   const lane = current.next === undefined ? current : served;
-  if (!from || opened.token === from) return lane;
+  if (!from) return lane;
+  if (opened.token === from) {
+    const { level } = opened;
+    if (!level) return lane;
+    if (lane.repair?.token === from) return { ...lane, repair: { ...lane.repair, level } };
+    if (lane.builder.token === from) return { ...lane, builder: { ...lane.builder, level } };
+    return lane;
+  }
   if (lane.repair?.token === from)
     return {
       ...lane,

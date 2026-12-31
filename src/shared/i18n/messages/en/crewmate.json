@@ -74,6 +74,7 @@
   "crewmateModelSwitchedFirstmate": "your first mate switched it from {from} to {to}",
   "crewmateModelSwitchedProviderCaptain": "you switched it from {from} to {to} on {provider}",
   "crewmateModelSwitchedProviderFirstmate": "your first mate switched it from {from} to {to} on {provider}",
+  "crewmateModelUnlisted": "{left} is not on its custom connection's model list any more, so this task waits until it is listed again or you switch its model",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} line",

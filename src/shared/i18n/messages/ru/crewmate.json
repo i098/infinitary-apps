@@ -78,6 +78,7 @@
   "crewmateModelSwitchedFirstmate": "ваш старпом переключил его с {from} на {to}",
   "crewmateModelSwitchedProviderCaptain": "вы переключили его с {from} на {to} в {provider}",
   "crewmateModelSwitchedProviderFirstmate": "ваш старпом переключил его с {from} на {to} в {provider}",
+  "crewmateModelUnlisted": "{left} больше нет в списке моделей своего пользовательского подключения, поэтому задача ждёт, пока он там не появится или вы не смените её модель",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} строка",

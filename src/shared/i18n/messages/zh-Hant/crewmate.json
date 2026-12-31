@@ -72,6 +72,7 @@
   "crewmateModelSwitchedFirstmate": "你的大副把它從 {from} 切換到 {to}",
   "crewmateModelSwitchedProviderCaptain": "你把它從 {from} 切換到 {provider} 上的 {to}",
   "crewmateModelSwitchedProviderFirstmate": "你的大副把它從 {from} 切換到 {provider} 上的 {to}",
+  "crewmateModelUnlisted": "{left} 已不在其自訂連線的模型清單中，因此此任務會等到它重新列出或你切換任務模型",
   "crewmateMoreLines": {
     "plural": "count",
     "other": "+{count} 行"

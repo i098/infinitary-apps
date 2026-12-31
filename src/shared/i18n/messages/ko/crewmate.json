@@ -72,6 +72,7 @@
   "crewmateModelSwitchedFirstmate": "일등항해사가 {from}에서 {to}(으)로 전환했어요",
   "crewmateModelSwitchedProviderCaptain": "내가 {from}에서 {provider}의 {to}(으)로 전환했어요",
   "crewmateModelSwitchedProviderFirstmate": "일등항해사가 {from}에서 {provider}의 {to}(으)로 전환했어요",
+  "crewmateModelUnlisted": "{left}이(가) 사용자 지정 연결의 모델 목록에 더 이상 없어, 목록에 다시 나타나거나 이 작업의 모델을 바꿀 때까지 기다립니다",
   "crewmateMoreLines": {
     "plural": "count",
     "other": "+{count}줄"

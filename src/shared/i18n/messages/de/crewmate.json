@@ -74,6 +74,7 @@
   "crewmateModelSwitchedFirstmate": "dein erster Offizier hat es von {from} zu {to} gewechselt",
   "crewmateModelSwitchedProviderCaptain": "du hast es von {from} zu {to} bei {provider} gewechselt",
   "crewmateModelSwitchedProviderFirstmate": "dein erster Offizier hat es von {from} zu {to} bei {provider} gewechselt",
+  "crewmateModelUnlisted": "{left} steht nicht mehr in der Modellliste seiner eigenen Verbindung, deshalb wartet diese Aufgabe, bis es wieder dort steht oder du ihr Modell wechselst",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} Zeile",

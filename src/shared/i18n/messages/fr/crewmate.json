@@ -76,6 +76,7 @@
   "crewmateModelSwitchedFirstmate": "votre second l'a passé de {from} à {to}",
   "crewmateModelSwitchedProviderCaptain": "vous l'avez passé de {from} à {to} chez {provider}",
   "crewmateModelSwitchedProviderFirstmate": "votre second l'a passé de {from} à {to} chez {provider}",
+  "crewmateModelUnlisted": "{left} n’est plus dans la liste des modèles de sa connexion personnalisée, donc cette tâche attend qu’il y revienne ou que vous changiez son modèle",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} ligne",

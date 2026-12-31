@@ -76,6 +76,7 @@
   "crewmateModelSwitchedFirstmate": "tu primer oficial lo cambió de {from} a {to}",
   "crewmateModelSwitchedProviderCaptain": "lo cambiaste de {from} a {to} en {provider}",
   "crewmateModelSwitchedProviderFirstmate": "tu primer oficial lo cambió de {from} a {to} en {provider}",
+  "crewmateModelUnlisted": "{left} ya no está en la lista de modelos de su conexión personalizada, así que esta tarea espera hasta que vuelva a aparecer o cambies su modelo",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} línea",

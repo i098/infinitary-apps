@@ -1316,3 +1316,53 @@ it("sends no words to a moved task's conversation that opened on another model t
 // two accounts there list is bound to the one with allowance left, never its
 // pinned account whose allowance is spent; and an account that opened it on
 // another model is passed over for its sibling on the same model.
+
+it("#2664: waits and names the model its custom connection no longer lists, then opens once listed", async () => {
+  const routing = realRouting([sol, terra, dawn, dusk]);
+  const listed = new Set([dawn.id, dusk.id]);
+  const accounts: AccountAttachment = {
+    selectForSpawn: vi.fn(async (_task: string, provider: string) =>
+      provider === served ? "acct-custom" : "acct-codex",
+    ),
+    reselectForResume: vi.fn(async (_taskId: string, held: string | null) => ({
+      ...(held ? { accountId: held } : {}),
+      changed: false,
+    })),
+    labelOf: () => "personal",
+    offersModel: (_accountId, model) => listed.has(model.id),
+    servingState: () => [...listed].join(),
+  };
+  const crewmate = fakeCrewmate({ model: dawn });
+  const h = setup(crewmate, { realRouter: routing.make, accounts });
+  const { taskId } = await h.supervisor.intake.commission({
+    title: "Read the project",
+    intent: intentOf("read the project on dawn"),
+    shape: { override_model_id: offeringKey(dawn) },
+  });
+  await tick();
+  expect(h.specs[0]?.model).toEqual(dawn);
+  crewmate.finishPrompt();
+  await tick();
+  await h.supervisor.disposeAll();
+
+  listed.delete(dawn.id);
+  const specs: CrewmateSpec[] = [];
+  const boot = fakeCrewmate({ model: dawn });
+  const relaunched = reboot(
+    h,
+    vi.fn(async () => boot),
+    { specs, router: h.router as unknown as Router, accounts },
+  );
+  await relaunched.steer.steerCrewmate(taskId, "carry on").catch(() => undefined);
+  await tick();
+
+  expect(specs).toEqual([]);
+  expect(boot.promptCalls).toEqual([]);
+  expect(waitNotes(h, taskId)).toEqual([expect.stringContaining(dawn.id)]);
+
+  listed.add(dawn.id);
+  await relaunched.steer.steerCrewmate(taskId, "carry on").catch(() => undefined);
+  await tick();
+  expect(specs[0]?.model).toEqual(dawn);
+  await relaunched.disposeAll();
+});

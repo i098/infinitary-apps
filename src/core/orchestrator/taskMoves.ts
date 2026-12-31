@@ -1149,6 +1149,10 @@ export class TaskMoves {
     return this.reroutes.modelWaitWords(taskId);
   }
 
+  waitForUnlisted(taskId: string, model: { provider: string; id: string }, machine: string): void {
+    this.reroutes.waitForUnlisted(taskId, model, machine);
+  }
+
   firstUseOnWait(taskId: string): boolean {
     return this.reroutes.firstUseOnWait(taskId);
   }

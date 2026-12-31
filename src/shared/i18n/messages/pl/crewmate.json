@@ -78,6 +78,7 @@
   "crewmateModelSwitchedFirstmate": "przełączone przez twojego pierwszego oficera z {from} na {to}",
   "crewmateModelSwitchedProviderCaptain": "przełączone przez ciebie z {from} na {to} u dostawcy {provider}",
   "crewmateModelSwitchedProviderFirstmate": "przełączone przez twojego pierwszego oficera z {from} na {to} u dostawcy {provider}",
+  "crewmateModelUnlisted": "{left} nie ma już na liście modeli własnego połączenia, więc to zadanie czeka, aż się tam znów pojawi lub zmienisz jego model",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} wiersz",

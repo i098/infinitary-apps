@@ -533,6 +533,10 @@ export class ModelReroutes {
     this.useOnSaid.delete(taskId);
   }
 
+  waitForUnlisted(taskId: string, model: { provider: string; id: string }, machine: string): void {
+    this.waitForModel(taskId, model, machine, false, false, true);
+  }
+
   /**
    * Holds the task's lane for a model, and says why once, until it routes
    * again: no model can take it, or (`update`) an older computer holds its
@@ -544,17 +548,21 @@ export class ModelReroutes {
     machine: string,
     update = false,
     useOn?: PlacementWait | false,
+    unlisted = false,
   ) {
     this.modelWaits.set(taskId, this.modelsNow(taskId, machine));
     this.waitCauses.set(taskId, update ? "update" : "none");
     this.failedOpens.delete(taskId);
-    const key = `${offeringKey(from)}${update ? "#update" : useOn ? "#useOn" : ""}`;
+    const key = `${offeringKey(from)}${update ? "#update" : useOn ? "#useOn" : unlisted ? "#unlisted" : ""}`;
     const fact = update
       ? said("crewmateWaitsForUpdate", {
           left: this.host.modelName(from),
           computer: this.host.computerName(machine),
         })
-      : (useOn && useOn.said) || said("crewmateWaitsForModel", { left: this.host.modelName(from) });
+      : (useOn && useOn.said) ||
+        said(unlisted ? "crewmateModelUnlisted" : "crewmateWaitsForModel", {
+          left: this.host.modelName(from),
+        });
     this.waitWords.set(taskId, fact);
     // Use on waits share one guard with a computer's refusal; a same-model reopen writes no reroute.
     const last = useOn

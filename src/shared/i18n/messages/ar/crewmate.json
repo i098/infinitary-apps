@@ -82,6 +82,7 @@
   "crewmateModelSwitchedFirstmate": "بدّله نائب القبطان من {from} إلى {to}",
   "crewmateModelSwitchedProviderCaptain": "بدّلته من {from} إلى {to} على {provider}",
   "crewmateModelSwitchedProviderFirstmate": "بدّله نائب القبطان من {from} إلى {to} على {provider}",
+  "crewmateModelUnlisted": "لم يعد {left} في قائمة نماذج اتصاله المخصص، لذلك تنتظر هذه المهمة حتى يُدرج من جديد أو تبدّل نموذجها",
   "crewmateMoreLines": {
     "plural": "count",
     "zero": "+{count} سطر",

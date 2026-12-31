@@ -78,6 +78,7 @@
   "crewmateModelSwitchedFirstmate": "váš první důstojník přepnul úkol z modelu {from} na model {to}",
   "crewmateModelSwitchedProviderCaptain": "na váš pokyn přepnuto z modelu {from} na model {to} u poskytovatele {provider}",
   "crewmateModelSwitchedProviderFirstmate": "váš první důstojník přepnul úkol z modelu {from} na model {to} u poskytovatele {provider}",
+  "crewmateModelUnlisted": "{left} už není v seznamu modelů svého vlastního připojení, takže úkol čeká, dokud tam znovu nebude nebo dokud mu nepřepneš model",
   "crewmateMoreLines": {
     "plural": "count",
     "one": "+{count} řádek",

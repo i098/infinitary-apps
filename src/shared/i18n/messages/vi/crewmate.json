@@ -72,6 +72,7 @@
   "crewmateModelSwitchedFirstmate": "thuyền phó của bạn đã chuyển nó từ {from} sang {to}",
   "crewmateModelSwitchedProviderCaptain": "bạn đã chuyển nó từ {from} sang {to} trên {provider}",
   "crewmateModelSwitchedProviderFirstmate": "thuyền phó của bạn đã chuyển nó từ {from} sang {to} trên {provider}",
+  "crewmateModelUnlisted": "{left} không còn trong danh sách mô hình của kết nối tùy chỉnh, nên tác vụ này chờ đến khi mô hình được liệt kê lại hoặc bạn đổi mô hình",
   "crewmateMoreLines": {
     "plural": "count",
     "other": "+{count} dòng"
