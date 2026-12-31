@@ -91,16 +91,13 @@ describe("a story saved before a pull request opened outside the app (INF-7519)"
     expect(at.forge.change?.body?.startsWith(`${OUTSIDE}\n\nCloses #12\n\n${START}`)).toBe(true);
   });
 
-  // INF-497, on a task's own report: an edit around a story the app never published there
-  // wrote the story's surrounding text a second time under the description that held it.
-  // Bounded over whether the description holds that text and whether the story brings any.
   const template = "## Ticket\n\nCloses #12";
   it.each(
     [`${template}\n\nThe summary written by hand.`, "The summary written by hand."].flatMap(
       (held) => [template, ""].map((projectText) => ({ held, projectText })),
     ),
   )(
-    "open_change with around writes nothing without a published story: %j",
+    "open_change with around writes nothing without a published story (INF-497): %j",
     async ({ held, projectText }) => {
       const at = await storySavedThenOutsidePullRequest(held, { projectText });
       const answer = await at.service.publication.open("ab12cd34", {
