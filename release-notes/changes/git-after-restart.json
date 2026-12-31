@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "git-after-restart",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Git keeps working in long runs after a restart",
+      "body": "A long run that started before Infinitary restarted can fetch and push again, instead of failing to connect.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

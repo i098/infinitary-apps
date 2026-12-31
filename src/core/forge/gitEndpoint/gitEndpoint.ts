@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import {
   createServer as createHttpServer,
   request as httpRequest,
@@ -61,8 +62,9 @@ import { type PushRights, pushVerdicts, type RepositoryFacts } from "./refRule";
 export type GitSignIn = { user: string; token: string; key?: string };
 
 export type GitEndpointOptions = {
-  /** The app's own folder for the keys; emptied at open and close. */
+  /** The app's own folder for the keys. */
   keysDir: string;
+  portFile?: string;
   /** Where the branches each task created through the endpoint are kept across runs. */
   createdFile: string;
   /** The hosts git reaches through the endpoint: those with a sign-in here now. */
@@ -235,6 +237,16 @@ async function readWhole(stream: NodeJS.ReadableStream, max: number): Promise<Bu
   return Buffer.concat(chunks);
 }
 
+function listen(server: Server, port: number): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, LOOPBACK, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+}
+
 type Created = Record<string, Record<string, string[]>>;
 
 /**
@@ -269,7 +281,6 @@ export class GitEndpoint {
   }
 
   static async open(options: GitEndpointOptions): Promise<GitEndpoint> {
-    const keys = new GitKeys(options.keysDir);
     let endpoint: GitEndpoint | undefined;
     const server = createHttpServer((request, response) => {
       if (!endpoint) {
@@ -284,21 +295,21 @@ export class GitEndpoint {
     // A clone of a large repository keeps one request open for a long time.
     server.requestTimeout = 0;
     server.headersTimeout = 60_000;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, LOOPBACK, () => {
-          server.off("error", reject);
-          resolve();
-        });
-      });
-    } catch (error) {
-      keys.close();
-      throw error;
-    }
+    const { portFile } = options;
+    const last = portFile ? Number(await readFile(portFile, "utf8").catch(() => 0)) : 0;
+    await listen(server, last).catch(() => listen(server, 0));
     const { port } = server.address() as AddressInfo;
+    if (portFile) {
+      await mkdir(dirname(portFile), { recursive: true });
+      await writeFile(portFile, String(port), { mode: 0o600 });
+    }
+    const keys = new GitKeys(options.keysDir, port);
     endpoint = new GitEndpoint(options, `http://${LOOPBACK}:${port}`, server, keys);
     return endpoint;
+  }
+
+  revive(): void {
+    this.keys.revive();
   }
 
   /** A task's key file, which its shell names in `INFINITARY_GIT_KEY`. */

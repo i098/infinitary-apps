@@ -64,7 +64,7 @@ export type GitRouteHandle = {
     /** The project a request is made for (`signInServing`); absent, none is, and the host's first account serves. */
     accountFor?: AccountFor;
   }) => void;
-  /** Closes the endpoint, deleting its keys, and sets its route aside. */
+  /** Closes the endpoint, so its keys open nothing, and sets its route aside. */
   close: () => void;
 };
 
@@ -74,7 +74,7 @@ export type GitRouteHandle = {
  * that runs work call this one function, each over its own store.
  */
 export async function openGitRoute(options: {
-  /** The endpoint's folder: its keys (emptied at each open) and the branches tasks created. */
+  /** The endpoint's folder: its keys, its port and the branches tasks created. */
   dir: string;
   /** The shipped credential helper (`resources/git-credential-infinitary`). */
   helper: string;
@@ -95,6 +95,7 @@ export async function openGitRoute(options: {
   const endpoint = await GitEndpoint.open({
     keysDir: join(options.dir, "keys"),
     createdFile: join(options.dir, "created.json"),
+    portFile: join(options.dir, "port"),
     hosts: () => signIns.routedGitHosts(options.resetHosts()),
     signInFor: (owner, host, repository) =>
       signInServing(signIns, (...asked) => reads.accountFor?.(...asked), owner, host, repository),

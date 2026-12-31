@@ -512,7 +512,13 @@ No crewmate holds a code host's sign-in: every child the app starts, a crewmate'
   the person adds it to their agent once with `ssh-add` in their own terminal,
   or gives the project its `https://` address,
   which the app's sign-in serves.
-- **Keys** (`keys.ts`): 32 random bytes in a 0600 file in the endpoint's 0700 folder, which each start empties.
+- **Keys** (`keys.ts`): 32 random bytes in a 0600 file in the endpoint's 0700 folder.
+  A program still running from before a restart keeps working: the endpoint listens on its last port again,
+  and each task's key file, and the fetch-only one, keeps its path and gets a new key once the start has attached its reads (`revive`).
+  No key outlives a run.
+  When another program holds the last port, the endpoint takes a new one and removes those files,
+  so nothing left running sends a current key to that program.
+  Every other key file goes at close, or at the next start.
   A task's key is made when its shell is (`withTaskGitKey`, inside `withTaskShell`, so every crewmate client gets it) and opens nothing once the task is done, dropped or gone.
   A stop a closed task left (`docs/leftover-programs.md`,
   "At the close") gets a key of its own for each run (`gitCleanupKey`,

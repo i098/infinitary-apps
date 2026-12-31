@@ -395,6 +395,7 @@ export async function startConversations(options: {
     workingBranches: (forgeHost, repository) => copies.workingBranchesOf(forgeHost, repository),
     accountFor: (owner, forgeHost, repository) => copies.accountFor(owner, forgeHost, repository),
   });
+  gitRoute?.endpoint.revive();
   copies.sweep();
   let host: SessionHost | undefined;
   const jobs = new JobManager({

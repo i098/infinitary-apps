@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -39,6 +39,10 @@ export const GIT_KEY_USER = "infinitary";
 /** An operation of the app's own git ends well within this; its key stops opening anything then. */
 export const APP_KEY_LIFETIME_MS = 6 * 60 * 60_000;
 
+function remove(path: string): void {
+  rmSync(path, { recursive: true, force: true });
+}
+
 function digestOf(key: string): string {
   return createHash("sha256").update(key).digest("hex");
 }
@@ -49,17 +53,31 @@ export class GitKeys {
 
   constructor(
     private readonly dir: string,
+    private readonly port = 0,
     private readonly now: () => number = Date.now,
   ) {
-    // Keys a killed run left open nothing now; none of them may linger.
-    rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     chmodSync(dir, 0o700);
+    for (const file of readdirSync(dir)) if (!this.keptName(file)) remove(join(dir, file));
   }
 
-  private mint(owner: KeyOwner, expires?: number): { digest: string; file: string } {
+  private keptFile(name: string): string {
+    return join(this.dir, `${this.port}.${Buffer.from(name).toString("base64url")}.key`);
+  }
+
+  private keptName(file: string): string | undefined {
+    const [port, encoded] = file.split(".");
+    return port === String(this.port) && encoded
+      ? Buffer.from(encoded, "base64url").toString()
+      : undefined;
+  }
+
+  private mint(
+    owner: KeyOwner,
+    expires?: number,
+    file = join(this.dir, `${randomBytes(9).toString("hex")}.key`),
+  ): { digest: string; file: string } {
     const key = randomBytes(32).toString("hex");
-    const file = join(this.dir, `${randomBytes(9).toString("hex")}.key`);
     writeFileSync(file, `${key}\n`, { mode: 0o600, flag: "wx" });
     const digest = digestOf(key);
     this.byDigest.set(digest, { owner, file, expires });
@@ -80,9 +98,19 @@ export class GitKeys {
     const known = this.byName.get(name);
     const held = known ? this.byDigest.get(known) : undefined;
     if (held) return held.file;
-    const { digest, file } = this.mint(owner);
+    const path = this.keptFile(name);
+    remove(path);
+    const { digest, file } = this.mint(owner, undefined, path);
     this.byName.set(name, digest);
     return file;
+  }
+
+  revive(): void {
+    for (const file of readdirSync(this.dir)) {
+      const name = this.keptName(file);
+      if (name === "fetch") this.fetchOnly();
+      else if (name?.startsWith("task:")) this.task(name.slice("task:".length));
+    }
   }
 
   /** A key for one operation of the app's own git; `done` closes it, and it closes by itself after `APP_KEY_LIFETIME_MS`. */
@@ -135,6 +163,7 @@ export class GitKeys {
   /** The task closed: its key opens nothing from now on, and its file goes. */
   revoke(taskId: string): void {
     this.revokeName(`task:${taskId}`);
+    remove(this.keptFile(`task:${taskId}`));
   }
 
   private revokeName(name: string): void {
@@ -148,16 +177,13 @@ export class GitKeys {
     const held = this.byDigest.get(digest);
     if (!held) return;
     this.byDigest.delete(digest);
-    try {
-      unlinkSync(held.file);
-    } catch {
-      // Already gone with the folder.
-    }
+    remove(held.file);
   }
 
   close(): void {
+    for (const [digest, { owner }] of this.byDigest)
+      if (owner.kind === "app" || owner.kind === "cleanup") this.drop(digest);
     this.byDigest.clear();
     this.byName.clear();
-    rmSync(this.dir, { recursive: true, force: true });
   }
 }
