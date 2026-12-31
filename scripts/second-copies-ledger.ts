@@ -406,7 +406,10 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/changePublication.ts": [stands("one record", BRANCH_HOME, 11)],
     "src/core/orchestrator/crewBrief.ts": [stands("owns", "the brief names the folders and files of the computer that runs the task", 2)],
     "src/core/orchestrator/crewFacts.ts": [stands("link", OUT_OF_REACH, 1)],
-    "src/core/orchestrator/crewSessions.ts": [stands("owns", OWN_SESSION, 7)],
+    "src/core/orchestrator/crewSessions.ts": [
+      stands("owns", OWN_SESSION, 7),
+      stands("owns", "a custom connection's model list lives on the computer that runs the task, so that computer's own accounts say whether it still offers the model", 1),
+    ],
     "src/core/orchestrator/crewToolHooks.ts": [stands("owns", TOOLS_THERE, 1)],
     "src/core/orchestrator/crewImages.ts": [
       stands("older", "the picture tool, and its Grok row, reach a computer only where its contract has the change that adds each, and there the switches are asked of the home before each picture", 3),
