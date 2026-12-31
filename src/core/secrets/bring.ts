@@ -26,6 +26,7 @@ import type { ProtectedSecrets } from "./protected";
 import type { LaunchResult, RecipientFacts } from "./recipient";
 import { SECRET_REQUEST_LIFETIME_MS } from "./requests";
 import { newReference } from "./settings";
+import { sameNamed } from "./vault";
 
 /**
  * Bringing secrets from another tool (docs/secrets.md, "Bringing secrets
@@ -875,7 +876,7 @@ export class SecretBrings {
     place: string,
     entries: Awaited<ReturnType<ProtectedSecrets["metadata"]>>,
   ): BringRow {
-    const kept = entries.find((one) => one.label === name && (one.environment ?? "") === place);
+    const kept = sameNamed(entries, name, place);
     return {
       id,
       source,
@@ -1118,16 +1119,6 @@ export class SecretBrings {
     const state = owner ? await owner.status().catch(() => "unavailable" as const) : null;
     if (!owner || state !== "available")
       return { brought: false, words: state === "locked" ? words.locked : words.unavailable };
-    const savedSince = (entries: Awaited<ReturnType<ProtectedSecrets["metadata"]>>) => {
-      const kept = entries.filter((one) => one.discoverable);
-      return new Map(
-        rows.flatMap((row) => {
-          if (row.replaces || row.cannot) return [];
-          const now = this.row(row.id, row.source, row.name, row.place, kept);
-          return now.replaces ? [[row.id, now] as const] : [];
-        }),
-      );
-    };
     const entries = await owner.metadata().catch(() => undefined);
     if (!entries) return { brought: false, words: words.unavailable };
     // Recheck after the awaits: another press, withdrawal or expiry may have won.
@@ -1137,15 +1128,16 @@ export class SecretBrings {
       !this.taskStillOpen(bring)
     )
       return { brought: false, words: words.gone };
-    const nowKept = savedSince(entries);
-    if ([...picked].some((id) => nowKept.has(id))) {
-      const next = {
-        ...bring,
-        rows: rows.map((row) => nowKept.get(row.id) ?? { ...row, ticked: picked.has(row.id) }),
-      };
-      this.book.put(next);
-      this.raise(next);
-      if (next.unlocks) this.options.changed();
+    const shown = rows.map((row) => {
+      const now = this.row(row.id, row.source, row.name, row.place, entries);
+      return now.replaces && !row.replaces && !row.cannot
+        ? now
+        : { ...row, ticked: picked.has(row.id) };
+    });
+    if (shown.some((row) => picked.has(row.id) && !row.ticked)) {
+      bring.rows = shown;
+      this.raise(bring);
+      if (bring.unlocks) this.options.changed();
       return { brought: false, words: words.stale() };
     }
     // Spent before anything runs, so a second press in flight does nothing.
@@ -1198,7 +1190,6 @@ export class SecretBrings {
         values = read.values;
       }
       const secrets: BroughtSecret[] = [];
-      const keptMeanwhile = savedSince(await owner.metadata().catch(() => entries));
       for (const row of rows) {
         const out = { name: row.name, place: row.place };
         if (!picked.has(row.id)) {
@@ -1214,15 +1205,12 @@ export class SecretBrings {
           secrets.push({ ...out, outcome: value });
           continue;
         }
-        if (keptMeanwhile.has(row.id)) {
-          secrets.push({ ...out, outcome: "changed" });
-          continue;
-        }
         const written = await owner
           .putSecret(refs.get(row.id) as string, row.name, value, {
             discoverable: true,
             expectedVersion: row.replaces?.version ?? 0,
             expectedRevision: row.replaces?.revision ?? null,
+            onlyNewName: !row.replaces,
             ...(row.place ? { environment: row.place } : {}),
           })
           .catch(() => undefined);

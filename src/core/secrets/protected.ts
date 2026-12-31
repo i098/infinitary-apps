@@ -86,6 +86,7 @@ import {
   preparedSecret,
   type SecretMetadataInput,
   SecretVault,
+  sameNamed,
   type VaultEntry,
 } from "./vault";
 
@@ -1479,6 +1480,7 @@ export class ProtectedSecrets implements SecretsBackend {
     options: SecretMetadataInput & {
       expectedVersion?: number;
       expectedRevision?: string | null;
+      onlyNewName?: boolean;
     } = {},
   ): Promise<VaultEntry | undefined> {
     return this.change(async () => {
@@ -1489,7 +1491,8 @@ export class ProtectedSecrets implements SecretsBackend {
         (options.expectedVersion !== undefined &&
           options.expectedVersion !== (previous?.version ?? 0)) ||
         (options.expectedRevision !== undefined &&
-          options.expectedRevision !== (previous?.revision ?? null))
+          options.expectedRevision !== (previous?.revision ?? null)) ||
+        (options.onlyNewName && sameNamed(await vault.list(), label, options.environment ?? ""))
       )
         return undefined;
       if (!(await sourceCurrent(vault, options.source))) return undefined;

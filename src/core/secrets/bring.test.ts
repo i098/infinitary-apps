@@ -1,9 +1,11 @@
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -525,6 +527,137 @@ describe("bringing secrets from another tool", () => {
     expect((await f.owner.metadata()).map((one) => one.ref)).toEqual(["typed"]);
     expect(await f.delivered("typed", "typed-invented")).toMatchObject({ exitCode: 0 });
   });
+
+  it(
+    "shows Replace, and voids the old press, when the waiting brings cannot be saved",
+    BUDGET,
+    async () => {
+      const file = join(scratchDir("secret-brings-file-"), "secret-brings.json");
+      const f = await fixture({ file });
+      const av = tool(f.project, "av", `echo run >> runs.log; printf 'FIRST=%s\\0' '${MARKER}'`);
+      await f.command.bring(
+        bring({ run: [av], folder: f.project }, { secrets: [{ name: "FIRST" }] }),
+      );
+      const { pass } = f.offer();
+      await f.owner.putSecret("typed", "FIRST", Buffer.from("typed-invented"), {
+        discoverable: true,
+      });
+      mkdirSync(`${file}.next`);
+      const first = await f.brings.bringInto({ pass, picked: ["s1"] }).catch(() => "threw");
+      const again = await f.brings.bringInto({ pass, picked: ["s1"] }).catch(() => "threw");
+      expect((await f.owner.metadata()).map(({ ref, version }) => ({ ref, version }))).toEqual([
+        { ref: "typed", version: 1 },
+      ]);
+      expect(existsSync(join(f.project, "runs.log"))).toBe(false);
+      expect(first).toEqual({ brought: false, words: SECRET_BRING_CARD_WORDS.stale() });
+      expect(again).toEqual({ brought: false, words: SECRET_BRING_CARD_WORDS.gone });
+      expect(f.offer().rows).toMatchObject([
+        { name: "FIRST", ticked: false, replaces: { ref: "typed", version: 1 } },
+      ]);
+    },
+  );
+
+  it(
+    "keeps one secret of a name, never replaced, in every order of two brings and a save",
+    BUDGET,
+    async () => {
+      type Step = "save" | `${"press" | "finish"} ${"a" | "b"}`;
+      const orders = (left: Step[]): Step[][][] => {
+        if (left.length === 0) return [[]];
+        const ready = left.filter(
+          (step) =>
+            !left.includes(step.replace("finish", "press") as Step) || !step.startsWith("finish"),
+        );
+        const together = ready.filter((step) => step !== "save");
+        const pairs = together.flatMap((one, at) =>
+          together.slice(at + 1).map((other): Step[] => [one, other]),
+        );
+        return [...ready.map((step): Step[] => [step]), ...pairs].flatMap((now) =>
+          orders(left.filter((step) => !now.includes(step))).map((rest) => [now, ...rest]),
+        );
+      };
+      const brought: Step[] = ["press a", "press b", "finish a", "finish b"];
+      const every = [...orders(brought), ...orders([...brought, "save"])];
+      expect(every).toHaveLength(70);
+      const file = join(scratchDir("secret-brings-file-"), "secret-brings.json");
+      const f = await fixture({ file });
+      const there = { id: "work-pc-1", label: "Build PC" };
+      const source = {
+        kind: "run" as const,
+        program: { path: "/bin/tool", sha256: "0".repeat(64) },
+        argv: ["tool"],
+        folder: "/",
+      };
+      const wrong: string[] = [];
+      let made = 0;
+      for (const unsaved of [false, true])
+        for (const order of every) {
+          made += 1;
+          const name = `KEY_${made}`;
+          const named = async () =>
+            (await f.owner.metadata()).filter((entry) => entry.label === name);
+          const ask = async (id: string) => {
+            await f.brings.elsewhere(name, there, {
+              op: "bring",
+              id,
+              reason: "Move a key",
+              from: { tool: "Tool", reads: "env0", secrets: [{ name }] },
+              source,
+            });
+            const { pass } = f.offer();
+            let pressed: Promise<unknown> = Promise.resolve();
+            let run: string | undefined;
+            return {
+              press: async () => {
+                pressed = f.brings.bringInto({ pass, picked: ["s1"] }).catch(() => undefined);
+                const next = f.brings.elsewhere(name, there, { op: "next", id }, id);
+                const started = await Promise.race([pressed.then(() => undefined), next]);
+                if (started && "run" in started) run = started.run.run;
+              },
+              finish: async () => {
+                if (run === undefined) return;
+                const value = Buffer.from(`${id}-invented`).toString("base64");
+                const result = { values: { [name]: { value } } };
+                await f.brings.elsewhere(name, there, { op: "deliver", id, run, result });
+                await pressed;
+              },
+              cancel: () => f.brings.elsewhere(name, there, { op: "cancel", id }),
+            };
+          };
+          const asked = { a: await ask("a"), b: await ask("b") };
+          const steps: Record<Step, () => Promise<unknown>> = {
+            "press a": asked.a.press,
+            "press b": asked.b.press,
+            "finish a": asked.a.finish,
+            "finish b": asked.b.finish,
+            save: async () => {
+              if ((await named()).length > 0) return;
+              await f.owner.putSecret(`typed-${made}`, name, Buffer.from("typed-invented"), {
+                discoverable: true,
+              });
+            },
+          };
+          for (const now of [
+            ...order,
+            ["press a", "press b"] as const,
+            ["finish a", "finish b"] as const,
+          ]) {
+            const pressing = unsaved && now.some((step) => step.startsWith("press"));
+            if (pressing) mkdirSync(`${file}.next`);
+            await Promise.all(now.map((step) => steps[step]()));
+            if (pressing) rmSync(`${file}.next`, { recursive: true });
+          }
+          await asked.a.cancel();
+          await asked.b.cancel();
+          const kept = (await named()).map(({ version }) => version);
+          if (kept.length !== 1 || kept[0] !== 1)
+            wrong.push(
+              `${unsaved ? "unsaved: " : ""}${order.map((now) => now.join(" + ")).join(", ")}: versions ${kept}`,
+            );
+        }
+      expect(wrong).toEqual([]);
+    },
+  );
 
   it("runs nothing when the program changed after the card showed it", BUDGET, async () => {
     const f = await fixture();

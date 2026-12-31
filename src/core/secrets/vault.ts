@@ -68,6 +68,11 @@ export type SecretMetadataInput = {
   source?: SecretSource;
 };
 
+export const sameNamed = (entries: readonly VaultEntry[], name: string, place: string) =>
+  entries.find(
+    (one) => one.discoverable && one.label === name && (one.environment ?? "") === place,
+  );
+
 /**
  * A record as sealed. An older record may also carry organizational discovery
  * links: they stay in its authenticated bytes and are never read as metadata.

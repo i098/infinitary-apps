@@ -769,7 +769,10 @@ nothing runs or is kept,
 and the card comes back with that row unticked,
 saying which version it would replace,
 and the other ticks as they were.
-A secret of that name and place saved while the source runs is left alone, and its row ends `changed`.
+Each value is kept in the same step that looks for its name and place again,
+so a secret saved while the source runs, by hand or by another bring, is left alone.
+A ticked new row with a usable value then ends `changed`;
+a row that is not ticked, was not found or has a value Secrets cannot keep still ends with that outcome.
 The phone draws the same rows on the card's face, between the body and the buttons, outside the card's web view (`PhoneSecretBring.swift`, `PhoneCardBring.swift`): Bring into Secrets stays on the face, never under the thread's field, waits for a tick, and sends only the pass and the ticked ids through the same request.
 A Bring the home refuses, such as one while storage is locked, leaves the card up with its ticks, and the phone says why beside the buttons; the words stay if the home raises the card again with new passes, as a Save's do.
 The phone presses Don't bring and Read it as it presses any choice, since they hand nothing out; the other Secrets cards' one-time choices, except an ask's Don't save, still wait for the computer (`PhoneSecretBring.isDecision`, by the bring card's id).
