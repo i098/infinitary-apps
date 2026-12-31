@@ -572,9 +572,9 @@ function outsideItsPlace(place: Place, words: readonly string[]): string | undef
   const [typed = "", verb] = words;
   const command = ownTaskCommand(typed);
   const flags = words.includes("--") ? words.slice(0, words.indexOf("--")) : words;
+  // i18n-exempt: served to a crewmate's model in English
   if (command === WAIT_COMMAND)
     return `${contained(place)}, and ${WAIT_COMMAND} is not in the container: wait with a short loop in a background command in your shell instead.`;
-  // i18n-exempt: served to a crewmate's model in English
   if (flags.includes("--help")) return undefined;
   // i18n-exempt: served to a crewmate's model in English
   if (startsProgram(words))
