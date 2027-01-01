@@ -56,7 +56,6 @@ import { ComputerResources } from "../placed/computerResources";
 import { guardsCrewPrograms } from "../placed/crewPrograms";
 import { startCrewWatch } from "../placed/crewWatch";
 import { diskPausesAt } from "../placed/diskPauses";
-import { withSystemTempRoot } from "../placed/watchRoots";
 import type { DiskComputerSample } from "../placed/diskWarning";
 import {
   fseventsdHelperPath,
@@ -75,6 +74,7 @@ import { ResourceSampler } from "../placed/resourceSampler";
 import { SCHEDULER_FILE, SchedulerSwitches } from "../placed/schedulerSwitches";
 import type { ShellGroups } from "../placed/shellGroups";
 import { stayOn } from "../placed/stays";
+import { withSystemTempRoot } from "../placed/watchRoots";
 import { WorkDevices } from "../placed/workDevices";
 import { hostPlatform, thisDeviceSystem } from "../platform";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";

@@ -89,7 +89,6 @@ import {
 } from "../homeMove/reach";
 import { setAsideOnWork } from "../homeMove/setAside";
 import { hostEnv } from "../hostEnv";
-import { withSystemTempRoot } from "../placed/watchRoots";
 import { containerAppsHere } from "../placed/containerApps";
 import { guardsCrewPrograms } from "../placed/crewPrograms";
 import { startCrewWatch } from "../placed/crewWatch";
@@ -107,6 +106,7 @@ import { answerPlacementFacts } from "../placed/placementFacts";
 import { readProcessPass } from "../placed/processResources";
 import { ResourceSampler } from "../placed/resourceSampler";
 import { AwakeHold, answerAwakeOrder } from "../placed/stayAwake";
+import { withSystemTempRoot } from "../placed/watchRoots";
 import { hostPlatform } from "../platform";
 import { gateHomeOrder } from "../policy/localYesOrders";
 import { createManagedPolicy } from "../policy/managedPolicy";

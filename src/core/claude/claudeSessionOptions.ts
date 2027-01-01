@@ -6,8 +6,8 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import type { AutoReviewRules } from "@shared/approvalMode";
 import { appCommandForTool } from "../axi/appToolRegistry";
-import { taskTempEnv } from "../hostEnv";
 import { seatCommandWords } from "../axi/seatRegistry";
+import { taskTempEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
 import { compactionNow, SESSION_COMPACTION } from "../session/compaction";
 import type { SessionCompaction, SessionSpec } from "../session/session";
