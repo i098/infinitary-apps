@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { open } from "node:fs/promises";
+import { createReadStream, readFileSync } from "node:fs";
+import { open, stat } from "node:fs/promises";
 import { win32 } from "node:path";
 import { hostPlatform } from "./platform";
 
@@ -23,6 +23,7 @@ export function windowsProgram(path: string): boolean {
 /** The first bytes of a native program: Mach-O (thin either way round, or universal) and ELF. */
 const MACH_O = [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xbebafeca];
 const ELF = 0x7f454c46;
+const ONE_READ_LIMIT = 16 * 1024 * 1024;
 
 /**
  * Whether a file is a native program for this system, read from its first
@@ -59,9 +60,13 @@ export async function needsItsFolder(
   return platform === "win32" ? windowsProgram(path) : nativeProgram(path, platform);
 }
 
-/** The SHA-256 of a file's bytes, in hex, read in pieces so a large program is never held whole. */
 export async function digestFile(path: string): Promise<string> {
   const hash = createHash("sha256");
+  const known = await stat(path);
+  if (known.isFile() && known.size <= ONE_READ_LIMIT) {
+    hash.update(readFileSync(path));
+    return hash.digest("hex");
+  }
   for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }

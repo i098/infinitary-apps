@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { VOICE_INPUT_RATE } from "./voiceSession";
 
@@ -59,7 +59,11 @@ export type SpeechModel = { detector(): SpeechDetector };
  * and a call then keeps its session open as before.
  */
 export async function loadSpeechModel(path: string): Promise<SpeechModel | undefined> {
-  if (!existsSync(path)) return undefined;
+  const present = await access(path).then(
+    () => true,
+    () => false,
+  );
+  if (!present) return undefined;
   try {
     const runtime = (await import("onnxruntime-node")) as unknown as Runtime;
     const session = await runtime.InferenceSession.create(path);

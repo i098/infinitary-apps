@@ -1255,6 +1255,11 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "the oldest wake or restart Activity was never told of leaves the file; guard.log keeps its line",
     ),
   },
+  "src/core/programFile.ts": {
+    ONE_READ_LIMIT: physical(
+      "a larger program streams in pieces as before, so it is never held whole in memory; a busy main thread only waits for one read of a file up to 16 MB",
+    ),
+  },
   "src/core/cardLinks/linkPreview.ts": {
     POST_TITLE_MAX: outside("the share service refuses a longer title for a link's preview; a longer name is cut with an ellipsis, so share under a shorter one"),
     POST_DESCRIPTION_MAX: outside("the share service refuses a longer description for a link's preview; the app's own sentences are far below it"),
