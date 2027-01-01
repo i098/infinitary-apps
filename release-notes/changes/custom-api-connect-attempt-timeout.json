@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-connect-attempt-timeout",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A custom API connection no longer drops a busy connect",
+      "body": "Node gave each checked address except the last only 250 ms to connect. When the main loop stalled longer than that twice, both checked IPv4 answers were dropped and the request failed at connect. Each address now gets 5000 ms.",
+      "noPicture": "It only changes how long a connect attempt waits; no view changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

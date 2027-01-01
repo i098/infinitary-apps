@@ -42,6 +42,7 @@ it("pins checked public DNS without losing the host or permitting global trust/a
   expect(options).toMatchObject({
     agent: false,
     autoSelectFamily: true,
+    autoSelectFamilyAttemptTimeout: 5000,
     rejectUnauthorized: true,
     ca: [...rootCertificates],
   });

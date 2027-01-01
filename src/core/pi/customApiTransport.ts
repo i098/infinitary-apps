@@ -310,7 +310,9 @@ export function createCustomApiTransport(
             // multi-address connect. Several go to that connect, which tries the
             // next checked one when one refuses: localhost may answer ::1 first
             // to a server listening on 127.0.0.1 alone.
-            ...(addresses.length > 1 ? { autoSelectFamily: true } : { family: isIP(address) }),
+            ...(addresses.length > 1
+              ? { autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 5000 }
+              : { family: isIP(address) }),
             // Never process NODE_EXTRA_CA_CERTS as a connection-specific approval.
             // Explicit normal roots also avoid ambient global-agent trust changes.
             ...(url.protocol === "https:" ? { ca: roots, rejectUnauthorized: true } : {}),
