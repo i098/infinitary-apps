@@ -173,9 +173,10 @@ export class BatchStories {
     if (!held || held.number !== open.number || held.headSha !== open.head) return;
     const { body, comments, uncarried } = await this.body(open, forge, trial);
     const title = this.title(open.members);
-    if ((held.body ?? "") !== body || held.title !== title) {
+    const nextBody = body === "" && (held.body ?? "") !== "" ? (held.body ?? "") : body;
+    if ((held.body ?? "") !== nextBody || held.title !== title) {
       try {
-        await forge.updateChangeBody(held, body, title);
+        await forge.updateChangeBody(held, nextBody, title);
       } catch (caught) {
         // The pull request changed between the read and the write: the next pass reads it again.
         if (

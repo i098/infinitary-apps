@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-description-kept-when-story-missing",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A one-change batch keeps its pull request description when its story cannot be read",
+      "body": "A batch pull request for one change could lose its description and turn blank when its story could not be read on a later pass, such as after the app restarted. It now keeps the description it already had until the story can be read again.",
+      "noPicture": "The fix keeps the words already on a pull request instead of replacing them with empty text.",
+      "noDocsSite": "No docs site page covers how the app writes a batch pull request's description.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

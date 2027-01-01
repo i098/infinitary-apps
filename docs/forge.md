@@ -2841,7 +2841,13 @@ A batch of one whose story still passes the description's limit, with the batch'
 Either way Activity says once for that version of its change that the story is longer than one description or comment holds (`BATCH_WORDS.storyTooLong`), and the description is not written again for it until a member's story is revised (`Batches.revise`).
 When its members change, the same pull request takes the new version, and its title and description are rewritten at the version just read.
 Each host refuses a rewrite of a pull request that moved since that read, Bitbucket by the app reading it again first, so a refused one is sent again on the next pass (`BatchStories.describe`).
-Any other story that cannot be written into the description or a comment, such as one whose picture could not be sent or one with no room left beside the others where the app writes no comments, never keeps the batch from opening: the pull request opens or is rewritten without it, Activity names the missing story once for that version of its change (`BATCH_WORDS.noStory`), and each pass writes the description again until every story is in it.
+Any other story that cannot be written into the description or a comment,
+such as one whose picture could not be sent or one with no room left beside the others where the app writes no comments,
+never keeps the batch from opening:
+the pull request opens or is rewritten without it,
+Activity names the missing story once for that version of its change (`BATCH_WORDS.noStory`),
+and each pass writes the description again until every story is in it.
+A batch of one that already carries a description keeps it while its story cannot be read, since the pass would otherwise write empty text.
 
 The host's own reading decides what happens next, on each pass of the tick and after each change of the line (`Batches.follow`).
 A project's record has one writer at a time (`Batches.write`, `BatchTurns` in `src/core/batches/turns.ts`).

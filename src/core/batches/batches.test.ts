@@ -416,6 +416,23 @@ describe("a story that could not be added", () => {
     expect(home.heard.notes).toHaveLength(2);
   });
 
+  // Intent: a batch of one keeps the description it already carries when its story cannot be
+  // read on a later pass, so a missing story never replaces its words with empty text.
+  it("keeps the description it already carries when its story cannot be read on a later pass", async () => {
+    const home = setup();
+    home.approve(PARSER);
+    await home.pass();
+    const pull = home.host.pulls.get(31) as StandInPull;
+    const written = pull.body;
+    expect(written).toContain("<!-- story of t-parser -->");
+
+    home.unwritable.add(PARSER.taskId);
+    await home.restart();
+    await home.pass();
+    expect(pull.body).toBe(written);
+    expect(home.host.rewrites).toEqual([]);
+  });
+
   it("says nothing again for a story still missing after the batch's members changed", async () => {
     const home = setup();
     home.unwritable.add(EXPORT.taskId);
