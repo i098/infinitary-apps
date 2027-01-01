@@ -182,7 +182,7 @@ The short link keeps paths short enough for tools that bind Unix sockets under `
 while what a compiler,
 test runner or browser writes through it lands in the task's own folder and goes with it at the close.
 The link is removed with the folder,
-and a link left by a crash is removed when a later task link is made.
+and a dangling link whose folder is gone is removed when a later task link is made.
 A Claude crewmate's own client scratch also stays there (`CLAUDE_CODE_TMPDIR`),
 so the scratch the client never removes goes with the folder at the close (`docs/claude-client.md`,
 "A crewmate's shell").

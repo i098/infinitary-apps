@@ -16,7 +16,7 @@ describe("taskTempLink (short alias for a task's temporary folder)", () => {
     expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
   });
 
-  it("removes a stale link left by a crashed task when it builds a new link", () => {
+  it("removes a dangling link whose folder is gone when it builds a new link", () => {
     const staleTarget = scratchDir("infinitary-task-link-gone-");
     const stale = taskTempLinkPath(staleTarget);
     symlinkSync(
