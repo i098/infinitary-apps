@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, readFileSync } from "node:fs";
-import { open, stat } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { win32 } from "node:path";
 import { hostPlatform } from "./platform";
 
@@ -62,11 +61,27 @@ export async function needsItsFolder(
 
 export async function digestFile(path: string): Promise<string> {
   const hash = createHash("sha256");
-  const known = await stat(path);
-  if (known.isFile() && known.size <= ONE_READ_LIMIT) {
-    hash.update(readFileSync(path));
+  const handle = await open(path, "r");
+  try {
+    const known = await handle.stat();
+    if (known.isFile() && known.size > 0 && known.size <= ONE_READ_LIMIT) {
+      const buffer = Buffer.allocUnsafe(known.size + 1);
+      let filled = 0;
+      while (filled < known.size) {
+        const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, null);
+        if (bytesRead === 0) break;
+        filled += bytesRead;
+      }
+      hash.update(buffer.subarray(0, filled));
+      if (filled <= known.size) return hash.digest("hex");
+      for await (const chunk of handle.createReadStream({ autoClose: false, start: filled }))
+        hash.update(chunk as Buffer);
+      return hash.digest("hex");
+    }
+    for await (const chunk of handle.createReadStream({ autoClose: false }))
+      hash.update(chunk as Buffer);
     return hash.digest("hex");
+  } finally {
+    await handle.close();
   }
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest("hex");
 }
