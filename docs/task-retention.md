@@ -174,10 +174,15 @@ The folder is for bulk working material whose destination the crewmate chooses: 
 The app does not change a project's own test conventions.
 On the computer that runs the task,
 its crewmate commands get `TMPDIR`,
-`TEMP` and `TMP` pointing at this folder (`SessionSpec.scratch`,
+`TEMP` and `TMP` pointing at a short link in the system temporary folder (`SessionSpec.scratch`,
 `withTaskTemp`),
-so what a compiler,
-test runner or browser writes to the system temporary folder lands in the task's own folder and goes with it at the close.
+named `inf-` followed by a short hash of the folder path,
+which points at this folder.
+The short link keeps paths short enough for tools that bind Unix sockets under `TMPDIR`,
+while what a compiler,
+test runner or browser writes through it lands in the task's own folder and goes with it at the close.
+The link is removed with the folder,
+and a link left by a crash is removed when a later task link is made.
 A Claude crewmate's own client scratch also stays there (`CLAUDE_CODE_TMPDIR`),
 so the scratch the client never removes goes with the folder at the close (`docs/claude-client.md`,
 "A crewmate's shell").

@@ -1,5 +1,5 @@
-import { symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readlinkSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import {
   createFindToolDefinition,
@@ -12,6 +12,7 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { BashOutcome } from "../jobs/jobManager";
 import { boundTool } from "../session/tools";
+import { removeTaskTempLink, taskTempLinkPath } from "../tasks/taskTempLink";
 import type { ModelRuntime } from "./types";
 
 /**
@@ -604,12 +605,16 @@ describe("the Pi coding session's production contract", () => {
     const bash = (options.customTools as ToolDefinition[]).find((tool) => tool.name === "bash");
     await bash?.execute("call-1", { command: "echo hi" }, undefined, undefined, undefined as never);
     const handed = given[0] as { shell?: { env: Record<string, string>; path: readonly string[] } };
+    const link = taskTempLinkPath(temp);
     expect(handed.shell?.env).toEqual({
       INFINITARY_AXI_KEY: "/channel/t1.key",
-      TMPDIR: temp,
-      TEMP: temp,
-      TMP: temp,
+      TMPDIR: link,
+      TEMP: link,
+      TMP: link,
     });
+    expect(link).not.toBe(temp);
+    expect(readlinkSync(link)).toBe(resolve(temp));
     expect(handed.shell?.path).toEqual(["/app/axi-bin"]);
+    removeTaskTempLink(temp);
   });
 });

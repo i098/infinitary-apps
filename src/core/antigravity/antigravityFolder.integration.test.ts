@@ -4,12 +4,13 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CutOff } from "@shared/authFailure";
 import { describe, expect, it } from "vitest";
@@ -20,6 +21,7 @@ import type { FirstmateAgentOptions } from "../orchestrator/firstmateAgent";
 import { FirstmateSeat } from "../orchestrator/firstmateSeat";
 import { seatSessionSpec } from "../orchestrator/seat";
 import { appPathsFor } from "../paths";
+import { removeTaskTempLink, taskTempLinkPath } from "../tasks/taskTempLink";
 import { AntigravityAuthBackend } from "./antigravityAuth";
 import {
   ANTIGRAVITY_READ_HOME,
@@ -115,9 +117,13 @@ describe("Antigravity per-account folder isolation", () => {
     session.dispose();
     await session.closed();
 
-    expect(launchedEnv?.TMPDIR).toBe(temp);
-    expect(launchedEnv?.TEMP).toBe(temp);
-    expect(launchedEnv?.TMP).toBe(temp);
+    const link = taskTempLinkPath(temp);
+    expect(launchedEnv?.TMPDIR).toBe(link);
+    expect(launchedEnv?.TEMP).toBe(link);
+    expect(launchedEnv?.TMP).toBe(link);
+    expect(link).not.toBe(temp);
+    expect(readlinkSync(link)).toBe(resolve(temp));
+    removeTaskTempLink(temp);
 
     const started = agy.log().find((entry) => entry.started !== undefined);
     expect(started).toMatchObject({

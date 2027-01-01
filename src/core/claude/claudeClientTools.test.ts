@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readlinkSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { HookCallback, HookInput } from "@anthropic-ai/claude-agent-sdk";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
 import { describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { claudeSearchSources, claudeSearchSpec } from "../search/claudeSearch";
 import type { SessionSpec } from "../session/session";
+import { removeTaskTempLink, taskTempLinkPath } from "../tasks/taskTempLink";
 import {
   CLAUDE_KEPT_BUNDLED_SKILLS,
   claudeSkillHooksGate,
@@ -114,13 +115,17 @@ describe("the temporary folder a crewmate's commands receive", () => {
     }).env;
   };
 
-  it("points TMPDIR, TEMP and TMP at the task's temporary folder", () => {
+  it("points TMPDIR, TEMP and TMP at a short link to the task's temporary folder", () => {
     const temp = scratchDir("infinitary-claude-command-temp-");
     const env = envFor(temp);
-    expect(env?.TMPDIR).toBe(temp);
-    expect(env?.TEMP).toBe(temp);
-    expect(env?.TMP).toBe(temp);
+    const link = taskTempLinkPath(temp);
+    expect(env?.TMPDIR).toBe(link);
+    expect(env?.TEMP).toBe(link);
+    expect(env?.TMP).toBe(link);
+    expect(link).not.toBe(temp);
+    expect(readlinkSync(link)).toBe(resolve(temp));
     expect(env?.CLAUDE_CODE_TMPDIR).toBe(temp);
+    removeTaskTempLink(temp);
   });
 
   it("leaves them unset when the session has no task temporary folder", () => {
