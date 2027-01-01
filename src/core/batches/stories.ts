@@ -173,7 +173,8 @@ export class BatchStories {
     if (!held || held.number !== open.number || held.headSha !== open.head) return;
     const { body, comments, uncarried } = await this.body(open, forge, trial);
     const title = this.title(open.members);
-    const nextBody = body === "" && (held.body ?? "") !== "" ? (held.body ?? "") : body;
+    const keepHeld = open.members.length === 1 && uncarried.missing.length > 0;
+    const nextBody = keepHeld && held.body ? held.body : body;
     if ((held.body ?? "") !== nextBody || held.title !== title) {
       try {
         await forge.updateChangeBody(held, nextBody, title);

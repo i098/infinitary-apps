@@ -2847,7 +2847,7 @@ never keeps the batch from opening:
 the pull request opens or is rewritten without it,
 Activity names the missing story once for that version of its change (`BATCH_WORDS.noStory`),
 and each pass writes the description again until every story is in it.
-A batch of one that already carries a description keeps it while its story cannot be read, since the pass would otherwise write empty text.
+A batch of one that already carries a description keeps it while its story cannot be read, since the pass would otherwise write empty text, or notes alone that drop the story and the words around it.
 
 The host's own reading decides what happens next, on each pass of the tick and after each change of the line (`Batches.follow`).
 A project's record has one writer at a time (`Batches.write`, `BatchTurns` in `src/core/batches/turns.ts`).

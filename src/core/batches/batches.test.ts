@@ -417,7 +417,8 @@ describe("a story that could not be added", () => {
   });
 
   // Intent: a batch of one keeps the description it already carries when its story cannot be
-  // read on a later pass, so a missing story never replaces its words with empty text.
+  // read on a later pass, so a missing story never replaces its words with empty text or with
+  // the batch's notes alone.
   it("keeps the description it already carries when its story cannot be read on a later pass", async () => {
     const home = setup();
     home.approve(PARSER);
@@ -425,6 +426,23 @@ describe("a story that could not be added", () => {
     const pull = home.host.pulls.get(31) as StandInPull;
     const written = pull.body;
     expect(written).toContain("<!-- story of t-parser -->");
+
+    home.unwritable.add(PARSER.taskId);
+    await home.restart();
+    await home.pass();
+    expect(pull.body).toBe(written);
+    expect(home.host.rewrites).toEqual([]);
+  });
+
+  it("keeps the description it already carries when notes exist and its story cannot be read", async () => {
+    const home = setup();
+    home.generatedKept.set(PARSER.taskId, ["ui/CardHost.generated.js"]);
+    home.approve(PARSER);
+    await home.pass();
+    const pull = home.host.pulls.get(31) as StandInPull;
+    const written = pull.body;
+    expect(written).toContain("<!-- story of t-parser -->");
+    expect(written).toContain("ui/CardHost.generated.js");
 
     home.unwritable.add(PARSER.taskId);
     await home.restart();
