@@ -12,7 +12,7 @@ import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "
 import { belowTaskScore } from "../../../tests/helpers/belowTaskScore";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
+import { captureLoginPath, resetLoginPathForTests, withTaskTemp } from "../hostEnv";
 import { plantProgram, writeLoginShellStub } from "../loginShellStub";
 import { renderWake } from "../orchestrator/wakes";
 import { initOverflowDir, removeOverflowFiles } from "../overflow";
@@ -75,6 +75,20 @@ describe("JobManager (R2: the exit is the wake)", () => {
     expect(outcome).toEqual({ kind: "done", exitCode: 0, output: "hello" });
     expect(exits).toEqual([]);
     expect(jobs.hasRunningJobs("t1")).toBe(false);
+  });
+
+  it("gives a command the task's temporary folder in TMPDIR, TEMP and TMP", async () => {
+    const { jobs } = manager();
+    const temp = scratchDir("infinitary-job-temp-");
+    const shell = withTaskTemp({ env: {}, path: [] }, temp);
+    const outcome = await jobs.run({
+      ownerId: "t1",
+      command: 'printf "%s|%s|%s" "$TMPDIR" "$TEMP" "$TMP" && echo made > "$TMPDIR/made.txt"',
+      cwd: temp,
+      ...(shell ? { shell } : {}),
+    });
+    expect(outcome).toEqual({ kind: "done", exitCode: 0, output: [temp, temp, temp].join("|") });
+    expect(existsSync(join(temp, "made.txt"))).toBe(true);
   });
 
   // INF-18981: the client's call of a command that runs inside an environment is a run here, and

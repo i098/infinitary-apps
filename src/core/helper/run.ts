@@ -89,6 +89,7 @@ import {
 } from "../homeMove/reach";
 import { setAsideOnWork } from "../homeMove/setAside";
 import { hostEnv } from "../hostEnv";
+import { withSystemTempRoot } from "../placed/watchRoots";
 import { containerAppsHere } from "../placed/containerApps";
 import { guardsCrewPrograms } from "../placed/crewPrograms";
 import { startCrewWatch } from "../placed/crewWatch";
@@ -462,12 +463,12 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       pauses: diskPausesAt(dataDir),
       discovery: options.diskDiscovery,
       freeBytes: diskFreeBytes,
-      roots: [
+      roots: withSystemTempRoot([
         { path: dirname(dataDir), location: { kind: "app-data" } },
         { path: dataDir, location: { kind: "helper-data" } },
         { path: placedTasks.tasksDir, location: { kind: "task-area" } },
         { path: worktreesDirOf(dataDir), location: { kind: "work-area" } },
-      ],
+      ]),
       tasks: () =>
         placedTasks.open().map((task) => {
           const key = taskKeyOf(task);

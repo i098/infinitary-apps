@@ -56,6 +56,7 @@ import { ComputerResources } from "../placed/computerResources";
 import { guardsCrewPrograms } from "../placed/crewPrograms";
 import { startCrewWatch } from "../placed/crewWatch";
 import { diskPausesAt } from "../placed/diskPauses";
+import { withSystemTempRoot } from "../placed/watchRoots";
 import type { DiskComputerSample } from "../placed/diskWarning";
 import {
   fseventsdHelperPath,
@@ -394,11 +395,11 @@ export async function startHomeDevices(options: {
       pauses: diskPausesAt(paths.userData),
       discovery: host.diskDiscovery,
       freeBytes: standIns.diskFreeBytes,
-      roots: [
+      roots: withSystemTempRoot([
         { path: paths.userData, location: { kind: "app-data" } },
         { path: paths.crewmatesDir, location: { kind: "task-area" } },
         { path: paths.worktreesDir, location: { kind: "work-area" } },
-      ],
+      ]),
       tasks: () =>
         tasks
           .listActive()

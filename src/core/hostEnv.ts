@@ -673,6 +673,18 @@ export function withTaskShell(
   return { ...env, ...shell.env, PATH: [...shell.path, ...rest].join(delimiter) };
 }
 
+export function taskTempEnv(dir: string): Record<string, string> {
+  return { TMPDIR: dir, TEMP: dir, TMP: dir };
+}
+
+export function withTaskTemp(
+  shell: TaskShell | undefined,
+  dir: string | undefined,
+): TaskShell | undefined {
+  if (dir === undefined) return shell;
+  return { ...shell, env: { ...shell?.env, ...taskTempEnv(dir) }, path: shell?.path ?? [] };
+}
+
 /**
  * The variables that tell git which repository, index, object store or
  * settings file to use instead of the one it finds from its folder: the

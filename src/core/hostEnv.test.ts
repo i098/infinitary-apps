@@ -16,6 +16,7 @@ import {
   SHELL_ID_ENV,
   SHELL_STARTED_ENV,
   withTaskShell,
+  withTaskTemp,
 } from "./hostEnv";
 import { plantProgram, writeLoginShellStub } from "./loginShellStub";
 import {
@@ -52,6 +53,36 @@ describe("withTaskShell (a session's own shell over the host's)", () => {
       INFINITARY_AXI_KEY: "/channel/t1.key",
     });
     expect(withTaskShell({ PATH: "/usr/bin" }, undefined)).toEqual({ PATH: "/usr/bin" });
+  });
+});
+
+describe("withTaskTemp (the task's temporary folder for its commands)", () => {
+  it("points TMPDIR, TEMP and TMP at the folder and keeps the shell's own variables", () => {
+    const dir = scratch();
+    const shell = {
+      env: { INFINITARY_AXI_KEY: "/channel/t1.key", TMPDIR: "/old" },
+      path: ["/app/axi-bin"],
+    };
+    expect(withTaskTemp(shell, dir)).toEqual({
+      env: {
+        INFINITARY_AXI_KEY: "/channel/t1.key",
+        TMPDIR: dir,
+        TEMP: dir,
+        TMP: dir,
+      },
+      path: ["/app/axi-bin"],
+    });
+    expect(withTaskShell({ PATH: "/usr/bin" }, withTaskTemp(undefined, dir))).toEqual({
+      PATH: "/usr/bin",
+      TMPDIR: dir,
+      TEMP: dir,
+      TMP: dir,
+    });
+  });
+
+  it("leaves a shell without a task temporary folder as it was", () => {
+    const shell = { env: { INFINITARY_AXI_KEY: "/channel/t1.key" }, path: ["/app/axi-bin"] };
+    expect(withTaskTemp(shell, undefined)).toBe(shell);
   });
 });
 

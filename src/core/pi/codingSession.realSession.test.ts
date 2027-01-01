@@ -74,8 +74,15 @@ function openCodingSession(
     persistentOpens?: boolean;
     sessionFile?: string;
     toolNames?: string[];
-    runBash?: (input: { ownerId: string; command: string; cwd: string }) => Promise<BashOutcome>;
+    runBash?: (input: {
+      ownerId: string;
+      command: string;
+      cwd: string;
+      shell?: { env: Readonly<Record<string, string>>; path: readonly string[] };
+    }) => Promise<BashOutcome>;
     fenced?: boolean;
+    scratch?: string;
+    shell?: { env: Readonly<Record<string, string>>; path: readonly string[] };
   },
 ) {
   return createPiSessionFactory({
@@ -103,6 +110,8 @@ function openCodingSession(
           run: () => ({ text: "" }),
         }),
       ),
+      ...(input.scratch !== undefined ? { scratch: input.scratch } : {}),
+      ...(input.shell !== undefined ? { shell: input.shell } : {}),
     }),
     ...(input.fenced ? { fenced: true as const } : {}),
     ...(input.persistentOpens !== undefined
@@ -570,5 +579,37 @@ describe("the Pi coding session's production contract", () => {
       "find",
     ]);
     expect(customToolNames(options)).toEqual(["emit_card", "bash", "grep", "find"]);
+  });
+
+  it("hands a task's temporary folder to each bash command's shell", async () => {
+    const temp = scratchDir("fm-pi-temp-");
+    const given: unknown[] = [];
+    const runBash = vi.fn(async (input: unknown) => {
+      given.push(input);
+      return { kind: "done", exitCode: 0, output: "" } as unknown as BashOutcome;
+    });
+    const shell = { env: { INFINITARY_AXI_KEY: "/channel/t1.key" }, path: ["/app/axi-bin"] };
+    await openCodingSession({
+      ...spec,
+      cwd: temp,
+      toolNames: ["emit_card"],
+      runBash,
+      scratch: temp,
+      shell,
+    });
+    const options = (piMocks.createAgentSession.mock.calls.at(-1) as unknown[])[0] as Record<
+      string,
+      unknown
+    >;
+    const bash = (options.customTools as ToolDefinition[]).find((tool) => tool.name === "bash");
+    await bash?.execute("call-1", { command: "echo hi" }, undefined, undefined, undefined as never);
+    const handed = given[0] as { shell?: { env: Record<string, string>; path: readonly string[] } };
+    expect(handed.shell?.env).toEqual({
+      INFINITARY_AXI_KEY: "/channel/t1.key",
+      TMPDIR: temp,
+      TEMP: temp,
+      TMP: temp,
+    });
+    expect(handed.shell?.path).toEqual(["/app/axi-bin"]);
   });
 });

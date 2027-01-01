@@ -99,6 +99,38 @@ describe("the time a crewmate's command may hold its turn", () => {
   });
 });
 
+describe("the temporary folder a crewmate's commands receive", () => {
+  const envFor = (scratch?: string) => {
+    const spec = codingSpec({
+      binding: { backend: "claude", accountId: "acct_claude" },
+      cwd: ".",
+    });
+    return claudeSessionOptions({
+      spec: scratch === undefined ? spec : { ...spec, scratch },
+      env: {},
+      executable: undefined,
+      stderr: () => {},
+      attachment: { session: { sessionId: randomUUID() } },
+    }).env;
+  };
+
+  it("points TMPDIR, TEMP and TMP at the task's temporary folder", () => {
+    const temp = scratchDir("infinitary-claude-command-temp-");
+    const env = envFor(temp);
+    expect(env?.TMPDIR).toBe(temp);
+    expect(env?.TEMP).toBe(temp);
+    expect(env?.TMP).toBe(temp);
+    expect(env?.CLAUDE_CODE_TMPDIR).toBe(temp);
+  });
+
+  it("leaves them unset when the session has no task temporary folder", () => {
+    const env = envFor();
+    expect(env?.TMPDIR).toBeUndefined();
+    expect(env?.TEMP).toBeUndefined();
+    expect(env?.TMP).toBeUndefined();
+  });
+});
+
 // INF-4201, the captain's answers: a crewmate's coding session loses
 // Workflow, ScheduleWakeup, ReportFindings and ListAgents and loads the app's
 // tools plugin; a fenced session, whose tools are its reads alone, gets
