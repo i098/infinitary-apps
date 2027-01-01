@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import type { TaskTimeSpan } from "@shared/taskTime";
 import type { FollowerRead } from "../storage/sessionReader";
-import { type SessionTurnsRead, SessionTurnsReader, turnSpansOf } from "../storage/sessionTurns";
+import { type SessionTurnsRead, SessionTurnsReader } from "../storage/sessionTurns";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { FollowedSession } from "./crewTranscript";
 
@@ -26,11 +26,11 @@ const OWN_STEP_BYTES = 4 * 1024 * 1024;
  * at, and a file still at that inode and size is not read again. One that
  * moved is read again by whichever way asked:
  *
- * - `of` reads on this thread, through the transcript reader's followers
- *   (`CrewTranscripts.sessions`), so no second copy of their entries is
- *   held. A follower let go under the followers' cap parses its whole file
- *   again. `readAhead` takes the same lines in a slice at a time first, for
- *   a close, whose own write reads through `of`.
+ * - `of` reads on this thread through a bounded `SessionTurnsReader`, a
+ *   step at a time, and keeps only the turns, so no follower entries are
+ *   held. `readAhead` first reads each moved file through the record
+ *   process when there is one, else through `of`'s own reader, for a
+ *   close, whose own write reads through `of`.
  * - `ahead` reads in the record process a step at a time (`turnsOf`), where
  *   each file keeps its place, so a crewmate's session never parses here.
  */
@@ -47,7 +47,7 @@ export class CrewTurnSpans {
   ) {}
 
   of(task: TaskRecord): TaskTimeSpan[] {
-    return oldestFirst(this.sessions(task).map((session) => this.read(session)));
+    return oldestFirst(this.sessions(task).map((session) => this.readOwn(session.path)));
   }
 
   /**
@@ -80,8 +80,16 @@ export class CrewTurnSpans {
         await nextTurn();
         return this.own.read(path);
       }));
-    this.keep(path, { generation: null, file: read.file, spans: read.turns });
-    return read.turns;
+    return this.keep(path, { file: read.file, spans: read.turns });
+  }
+
+  private readOwn(path: string): TaskTimeSpan[] {
+    const held = this.unmoved(path);
+    if (held) return held;
+    for (;;) {
+      const read = this.own.read(path);
+      if (!read.more) return this.keep(path, { file: read.file, spans: read.turns });
+    }
   }
 
   /** The file's kept turns while it stands as they were read, now its most recently read. */
@@ -101,35 +109,24 @@ export class CrewTurnSpans {
     const moved = this.sessions(task).filter((session) => !this.unmoved(session.path));
     if (moved.length === 0) return undefined;
     return (async () => {
-      for (const session of moved) this.keepRead(session.path, await session.readAhead());
+      for (const session of moved) await this.inLine(() => this.readOff(session.path));
     })();
   }
 
-  private read(session: FollowedSession): TaskTimeSpan[] {
-    return this.unmoved(session.path) ?? this.keepRead(session.path, session.read());
-  }
-
-  private keepRead(path: string, { entries, generation, file }: FollowerRead): TaskTimeSpan[] {
-    const kept = this.kept.get(path);
-    const spans = kept?.generation === generation ? kept.spans : turnSpansOf(entries);
-    this.keep(path, { generation, file, spans });
-    return spans;
-  }
-
-  private keep(path: string, kept: KeptSpans): void {
+  private keep(path: string, kept: KeptSpans): TaskTimeSpan[] {
     this.kept.delete(path);
     this.kept.set(path, kept);
     if (this.kept.size > SPANS_KEPT_MAX) {
       const oldest = this.kept.keys().next().value;
       if (oldest !== undefined) this.kept.delete(oldest);
     }
+    return kept.spans;
   }
 }
 
 type FileAt = FollowerRead["file"];
 
-/** `generation` is the follower's the turns were worked out from; null when no follower read them. */
-type KeptSpans = { generation: number | null; file: FileAt; spans: TaskTimeSpan[] };
+type KeptSpans = { file: FileAt; spans: TaskTimeSpan[] };
 
 /** A file's turns once its last step answers them. */
 async function whole(
@@ -154,7 +151,7 @@ function fileAt(path: string): FileAt {
   }
 }
 
-/** A file that could not be read is never the same, so its next read asks its follower again. */
+/** A file that could not be read is never the same, so the next read reads it again. */
 function sameFile(a: FileAt, b: FileAt): boolean {
   return a !== null && b !== null && a.ino === b.ino && a.size === b.size;
 }

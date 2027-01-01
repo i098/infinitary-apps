@@ -386,7 +386,7 @@ Each kind of record gives spans, and a fixed table (`RECORD_LANE`) puts each kin
 
 | Record | Read from | Lane |
 | --- | --- | --- |
-| A crewmate's turn | its kept sessions, from a message it was sent to its last line before the next (`CrewTurnSpans`, `src/core/tasks/crewTurnSpans.ts`, through the Crewmate tab's own capped session followers; each file's turns are kept with the inode and size they were read at, beyond that cap, so an unchanged file is not parsed again; a by-key `tasks` read has the record process read them, "What a by-key read reads ahead"); while the open task's `activity` is `running`, the running turn also runs from its start on the supervisor's turn clock to now | Working |
+| A crewmate's turn | its kept sessions, from a message it was sent to its last line before the next (`CrewTurnSpans`, `src/core/tasks/crewTurnSpans.ts`, through a bounded `SessionTurnsReader` that keeps only turns; each file's turns are kept with the inode and size they were read at, beyond the reader's 64 places, so an unchanged file is not parsed again; a by-key `tasks` read has the record process read them, "What a by-key read reads ahead"); while the open task's `activity` is `running`, the running turn also runs from its start on the supervisor's turn clock to now | Working |
 | Pull request checks | `ci` events, from a pending reading to the next one that is not | Checks |
 | A declared heavy run | the computer's line, from its start while it runs; once it ended, the run kept on the task (`keptLoadRuns.ts`), from its admission to its end | Checks |
 | A review task | a review child, from its creation to its close | Review |
@@ -468,8 +468,9 @@ a slice per turn (`TaskTimeline.ahead`),
 then its entries ("The unified timeline").
 A record a window or a phone opens,
 and the totals kept at a close,
-still read the sessions on the main thread,
-a slice per turn (`CrewTurnSpans.readAhead`),
+read moved sessions a slice at a time (`CrewTurnSpans.readAhead`),
+through the record process where there is one,
+or on the main thread in 4 MB steps where there is not,
 and find a file kept when either way read it as it stands.
 
 ### A finished task's time, kept
@@ -487,7 +488,7 @@ It takes only the timeline's events of the kinds the table above reads (`TIME_EV
 A crewmate's sessions are the long part of the read,
 up to tens of megabytes,
 so a close first takes them in 512 KiB at a time off its commit (`TaskService.readAheadOfClose`,
-`SessionFollower.readAhead`),
+`CrewTurnSpans.readAhead`),
 and the read inside the commit parses only the lines written since.
 The whole read then runs once before the commit, on a turn of its own (`close-ahead`), so the commit's own read finds the task's events and cards already in the database's cache.
 That wait comes once the close holds the task's stay ([A stay's holder](helper/stay-holder.md)) and before it changes anything else;

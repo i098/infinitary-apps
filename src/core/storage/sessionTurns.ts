@@ -81,8 +81,9 @@ const PLACES_MAX = 64;
 /**
  * Reads session files' turns a bounded step at a time, keeping each file's
  * place, so a file that grew costs only its new lines. The record process
- * reads with one off the main thread (`../recordReads/`), and the core with
- * another where it has no such process (`CrewTurnSpans.ahead`).
+ * reads with one off the main thread (`../recordReads/`); the core uses its
+ * own reader on the main thread (`CrewTurnSpans.of`, `readAhead` and `ahead`
+ * where that process is absent or fails).
  */
 export class SessionTurnsReader {
   private readonly places = new SessionPlaces(() => new SessionTurnFold(), PLACES_MAX);

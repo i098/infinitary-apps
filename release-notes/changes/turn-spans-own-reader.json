@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "turn-spans-own-reader",
+      "reason": "Reads task turn timing with the bounded session turns reader instead of whole-file transcript followers, so large session files stay out of the core heap; no screen changes."
+    }
+  ]
+}

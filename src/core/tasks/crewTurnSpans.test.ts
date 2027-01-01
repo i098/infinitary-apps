@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -37,6 +37,17 @@ const toolResult = (seconds: number) => ({
 });
 
 const span = (from: number, to: number) => ({ from: T0 + from * 1000, to: T0 + to * 1000 });
+
+const withoutFollowerReads = (transcripts: CrewTranscripts) => (task: TaskRecord) =>
+  transcripts.sessions(task).map(({ path }) => ({
+    path,
+    read: () => {
+      throw new Error("CrewTurnSpans read a session follower");
+    },
+    readAhead: async () => {
+      throw new Error("CrewTurnSpans read a session follower");
+    },
+  }));
 
 describe("a crewmate's turns", () => {
   it("runs each turn from the message sent to the last line before the next one", () => {
@@ -95,7 +106,7 @@ describe("a crewmate's turns", () => {
   // INF-12444's plan, part session-spans: a task whose session follower was
   // let go under the transcript reader's cap kept costing a whole parse of
   // its sessions at every time read.
-  it("reads an unchanged session again only after it grew, even once its follower was let go", () => {
+  it("reads an unchanged session again only after it grew, without a follower", () => {
     const root = scratchDir("infinitary-crew-turns-kept-");
     const write = (id: string, lines: Record<string, unknown>[]) => {
       const dir = join(root, id, "sessions");
@@ -109,8 +120,8 @@ describe("a crewmate's turns", () => {
       sent(0, "Chart the harbour's soundings."),
       said(120, "Charted."),
     ]);
-    // One more task than the transcript reader follows sessions of.
-    const others = Array.from({ length: 16 }, (_, index) => `berth-${index}`);
+    // One more task than the turn reader keeps places for.
+    const others = Array.from({ length: 65 }, (_, index) => `berth-${index}`);
     for (const id of others) {
       write(id, [
         { type: "session", version: 3, id: `pi-${id}`, cwd: `/work/${id}` },
@@ -118,23 +129,17 @@ describe("a crewmate's turns", () => {
       ]);
     }
     const transcripts = new CrewTranscripts({ recordDirOf: (id) => join(root, id, "sessions") });
-    const reads: string[] = [];
-    const turns = new CrewTurnSpans((task) =>
-      transcripts.sessions(task).map((session) => ({
-        ...session,
-        read: () => {
-          reads.push(session.path);
-          return session.read();
-        },
-      })),
-    );
+    const turns = new CrewTurnSpans(withoutFollowerReads(transcripts));
     const harbourTask = { id: "harbour" } as TaskRecord;
     expect(turns.of(harbourTask)).toEqual([span(0, 120)]);
     for (const id of others) turns.of({ id } as TaskRecord);
-    reads.length = 0;
 
+    const original = readFileSync(harbour);
+    const rewritten = Buffer.from(original.toString("utf8").replace(iso(120), iso(125)));
+    expect(rewritten.length).toBe(original.length);
+    writeFileSync(harbour, rewritten);
     expect(turns.of(harbourTask)).toEqual([span(0, 120)]);
-    expect(reads).toEqual([]);
+    writeFileSync(harbour, original);
 
     appendFileSync(
       harbour,
@@ -143,7 +148,6 @@ describe("a crewmate's turns", () => {
         .join("\n")}\n`,
     );
     expect(turns.of(harbourTask)).toEqual([span(0, 120), span(600, 660)]);
-    expect(reads).toEqual([harbour]);
   });
 
   // INF-17250: a task's close reads its turns inside its own write.
@@ -163,21 +167,11 @@ describe("a crewmate's turns", () => {
       ]),
     );
     const transcripts = new CrewTranscripts({ recordDirOf: (id) => join(root, id, "sessions") });
-    let reads = 0;
-    const turns = new CrewTurnSpans((task) =>
-      transcripts.sessions(task).map((session) => ({
-        ...session,
-        read: () => {
-          reads += 1;
-          return session.read();
-        },
-      })),
-    );
+    const turns = new CrewTurnSpans(withoutFollowerReads(transcripts));
     const task = { id: "harbour" } as TaskRecord;
 
     await turns.readAhead(task);
     expect(turns.of(task)).toEqual([span(0, 120)]);
-    expect(reads).toBe(0);
     expect(turns.readAhead(task)).toBeUndefined();
 
     appendFileSync(path, lines([sent(600, "Use the lowest tide."), said(660, "Switched.")]));
@@ -187,7 +181,6 @@ describe("a crewmate's turns", () => {
     // A line written after the read ahead is the next read's own.
     appendFileSync(path, lines([said(700, "Done.")]));
     expect(turns.of(task)).toEqual([span(0, 120), span(600, 700)]);
-    expect(reads).toBe(1);
   });
 
   // INF-17246: an agent's by-key task read parsed the crewmate's sessions on

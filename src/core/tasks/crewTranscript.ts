@@ -452,9 +452,9 @@ export class CrewTranscripts {
   }
 
   /**
-   * The task's session files, each read on call through this reader's
-   * followers under their cap, for another reading of the same entries
-   * (`CrewTurnSpans`) that keeps none of them.
+   * The task's session files, each with a read through this reader's
+   * followers under their cap. `CrewTurnSpans` uses only each `path` and
+   * reads it through its own bounded reader, keeping no follower entries.
    */
   sessions(task: TaskRecord): FollowedSession[] {
     return this.files(task).map((path) => ({
