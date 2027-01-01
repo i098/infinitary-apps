@@ -20,6 +20,7 @@ import {
   threadDiscovery,
 } from "./diskVolumes";
 import { diskPaths } from "./diskWatch";
+import { lineDiskOf } from "./lineDisk";
 
 // The reader takes its deadlines from node:timers, which Vitest's fake clock does not reach.
 // Forwarding them to the global timers changes nothing while those run on real time, and lets a
@@ -473,5 +474,10 @@ describe("a watched root with no folder label", () => {
     const temp = reading.volumes.find((volume) => volume.mountIdentity === "temp-mount");
     expect(temp).toBeDefined();
     expect(temp?.location).toBeUndefined();
+    const line = lineDiskOf(reading);
+    const tempLine = line.volumes[reading.volumes.findIndex((volume) => volume === temp)];
+    expect(tempLine?.work).toBe(false);
+    expect(tempLine?.taskArea).toBe(false);
+    expect(tempLine?.tasks).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -22,6 +23,7 @@ import { JobEnds } from "../session/conversationRules";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { JobStore } from "../storage/jobStore";
 import { TASK_OOM_SCORE_ADJ } from "../taskPrograms";
+import { provisionTaskTemp, removeOwnedTempFolder, TEMP_DIR_NAME } from "../tasks/taskTemp";
 import {
   type JobExit,
   JobManager,
@@ -77,9 +79,11 @@ describe("JobManager (R2: the exit is the wake)", () => {
     expect(jobs.hasRunningJobs("t1")).toBe(false);
   });
 
-  it("gives a command the task's temporary folder in TMPDIR, TEMP and TMP", async () => {
+  it("writes task temp files through TMPDIR and removes them with the task's temporary folder", async () => {
     const { jobs } = manager();
-    const temp = scratchDir("infinitary-job-temp-");
+    const taskFolder = scratchDir("infinitary-job-task-temp-");
+    provisionTaskTemp(taskFolder);
+    const temp = join(taskFolder, TEMP_DIR_NAME);
     const shell = withTaskTemp({ env: {}, path: [] }, temp);
     const outcome = await jobs.run({
       ownerId: "t1",
@@ -89,6 +93,14 @@ describe("JobManager (R2: the exit is the wake)", () => {
     });
     expect(outcome).toEqual({ kind: "done", exitCode: 0, output: [temp, temp, temp].join("|") });
     expect(existsSync(join(temp, "made.txt"))).toBe(true);
+    const removed = await removeOwnedTempFolder(
+      taskFolder,
+      join(taskFolder, "trash"),
+      "t1",
+      (dir) => rmSync(dir, { recursive: true, force: true }),
+    );
+    expect(removed).toMatchObject({ status: "removed" });
+    expect(existsSync(join(temp, "made.txt"))).toBe(false);
   });
 
   // INF-18981: the client's call of a command that runs inside an environment is a run here, and

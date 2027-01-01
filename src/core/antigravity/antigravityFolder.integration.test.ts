@@ -90,6 +90,8 @@ describe("Antigravity per-account folder isolation", () => {
     const recordDir = scratchDir("infinitary-agy-rec-");
     const crewHome = join(recordDir, "antigravity");
     const cutOffs: [string, CutOff][] = [];
+    const temp = scratchDir("infinitary-agy-task-temp-");
+    let launchedEnv: NodeJS.ProcessEnv | undefined;
 
     const spec = codingSpec({
       binding: { backend: "antigravity", accountId: "acct_folder" },
@@ -97,17 +99,25 @@ describe("Antigravity per-account folder isolation", () => {
       instructions: "Test crewmate.",
       tools: [],
       recordDir,
+      scratch: temp,
       model: { provider: ANTIGRAVITY_PROVIDER_ID, id: "gemini-4-neon" },
     });
 
     const session = await AntigravitySession.open(spec, {
       clientVersion: "0.0.0",
-      launch: agy.launch,
+      launch: (env) => {
+        launchedEnv = env;
+        return agy.launch();
+      },
       accountFolder: () => geminiDir,
       onCutOff: (id, cutOff) => cutOffs.push([id, cutOff]),
     });
     session.dispose();
     await session.closed();
+
+    expect(launchedEnv?.TMPDIR).toBe(temp);
+    expect(launchedEnv?.TEMP).toBe(temp);
+    expect(launchedEnv?.TMP).toBe(temp);
 
     const started = agy.log().find((entry) => entry.started !== undefined);
     expect(started).toMatchObject({
