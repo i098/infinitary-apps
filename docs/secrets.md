@@ -712,6 +712,14 @@ Tab reaches each field, Enter moves to the next, and Enter in the last saves.
 Save sends the values with the pass in their own request, `inf:secrets:keep`, never as a card choice, so a value never reaches a card answer, its thread, the task record or a log; a Save sent as a card choice does nothing.
 The controller spends the pass before it writes, puts each value straight into the protected owner as Add secret does, zero-fills its copy and records nothing of it.
 A missing value, a spent or stale pass, or a closed task's ask keeps nothing.
+A Save compares each new field's name and place with Secrets once more before anything is written:
+when a secret of that name and place was saved while the card waited,
+nothing is kept,
+and the card comes back with that field naming the version it replaces,
+so the kept secret is replaced only when the person presses Save again.
+Each new value is written in the same step that looks for its name and place again,
+so a secret saved while the Save runs is left alone and the card comes back naming it.
+The ask card and the bring card ask the same rule (`sameNamed`, `vault.ts`).
 A Save that cannot finish leaves the card up with new passes, and the window or phone that pressed it says why once, outside the card's body (a window above the body, the phone beside the card's buttons, kept through the card's new passes), while a card a restore changed says why above its rows: storage that needs recovery points to Settings, and a replaced secret that changed since the card asked names its current version.
 While storage is locked and the computer has an Unlock, Unlock is the card's one step: a warning heads the body saying storage is locked and what to do, Unlock takes Save's place and no field is drawn, so nobody types a value Save cannot keep.
 The card reads the lock when it is raised, again after a restart, and when a Save finds it locked, which then answers only that nothing was saved.

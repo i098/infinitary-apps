@@ -4,10 +4,12 @@
       "id": "bring-same-name-shows-replace",
       "kind": "fix",
       "area": "settings",
-      "title": "Bringing a secret no longer adds a second one with the same name",
-      "body": "If you save a secret while a card waits to bring one with the same name and place, pressing Bring into Secrets no longer keeps both. Nothing is kept yet, and the card comes back with that secret unticked, so you choose whether to replace the one you saved.",
-      "noPicture": "The card looks the same as when it first offers to replace a kept secret.",
-      "provenance": { "origin": "change" }
+      "title": "Secrets no longer adds a second secret with the same name",
+      "body": "If you save a secret while a card waits to bring one or ask you to type one with the same name and place, the card now shows that the name is already in Secrets before anything is kept. Nothing is kept yet, so you choose whether to replace the one you saved.",
+      "noPicture": "The cards look the same as when they first offer to replace a kept secret.",
+      "provenance": {
+        "origin": "change"
+      }
     }
   ],
   "exclusions": []

@@ -28,6 +28,7 @@ import { SECRET_ASK_WORDS } from "./commandWords";
 import type { CustodySetup, KeyringPassword } from "./custody";
 import type { ProtectedSecrets } from "./protected";
 import { newReference } from "./references";
+import { sameNamed } from "./vault";
 
 /** What an ask reads of Secrets' protected owner (`SecretsSettings`' own). */
 type AskOwner = { protected: ProtectedSecrets };
@@ -171,7 +172,7 @@ export class SecretAsks {
         });
         continue;
       }
-      const kept = entries?.find((one) => one.label === name && (one.environment ?? "") === place);
+      const kept = entries && sameNamed(entries, name, place);
       if (kept) already.push({ ref: kept.ref, name, place, version: kept.version });
       else fields.push({ id: `s${fields.length + 1}`, name, place });
     }
@@ -516,6 +517,23 @@ export class SecretAsks {
                 : "unavailable";
       } else {
         const metadata = await owner.protected.metadata();
+        const canReplace = ask.fields.map((field) => {
+          if (field.replaces) return field;
+          const kept = sameNamed(metadata, field.name, field.place ?? "");
+          return kept
+            ? {
+                ...field,
+                replaces: { ref: kept.ref, version: kept.version, revision: kept.revision },
+              }
+            : field;
+        });
+        if (canReplace.some((field, at) => field !== ask.fields[at])) {
+          const next: WaitingSecretAsk = { ...ask, fields: canReplace };
+          this.asks.put(next);
+          await this.raiseAsk(next, "stale", true);
+          this.host.options.changed();
+          return { kept: false, words: words.stale };
+        }
         const taken = [
           ...metadata.map((entry) => entry.ref),
           ...namedSecrets(owner.protected.authority()),
@@ -534,6 +552,7 @@ export class SecretAsks {
               discoverable: true,
               expectedVersion: field.replaces?.version ?? 0,
               expectedRevision: field.replaces?.revision ?? null,
+              onlyNewName: !field.replaces,
               ...(field.place ? { environment: field.place } : {}),
             })
             .catch(() => undefined);
@@ -547,6 +566,23 @@ export class SecretAsks {
             continue;
           }
           if (!field.replaces) {
+            const current = sameNamed(
+              await owner.protected.metadata(),
+              field.name,
+              field.place ?? "",
+            );
+            if (current) {
+              trouble = "stale";
+              left.push({
+                ...field,
+                replaces: {
+                  ref: current.ref,
+                  version: current.version,
+                  revision: current.revision,
+                },
+              });
+              continue;
+            }
             trouble = "unavailable";
             left.push(field);
             continue;
