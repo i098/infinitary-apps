@@ -440,26 +440,35 @@ export class SecretAsks {
       return;
     }
     const owner = await this.host.ready().catch(() => undefined);
-    const entries = owner ? await owner.protected.metadata().catch(() => []) : [];
-    const fields = ask.fields.flatMap((field) => {
-      if (!field.replaces) return [field];
-      const entry = entries.find((one) => one.ref === field.replaces?.ref && one.discoverable);
-      return entry
-        ? [
-            {
-              ...field,
-              replaces: { ref: entry.ref, version: entry.version, revision: entry.revision },
-            },
-          ]
-        : [];
-    });
-    if (fields.length === 0) {
-      this.endAsk(ask.key, { ask: ask.id, state: "withdrawn", why: SECRET_ASK_WORDS.noSuchSecret });
+    const entries = owner ? await owner.protected.metadata().catch(() => undefined) : undefined;
+    if (!entries) {
+      await this.raiseAsItStands(ask);
       return;
     }
+    const fields = ask.fields.map((field) => {
+      const replacing = field.replaces
+        ? entries.find((one) => one.ref === field.replaces?.ref && one.discoverable)
+        : undefined;
+      const entry = replacing ?? sameNamed(entries, field.name, field.place ?? "");
+      if (entry)
+        return {
+          ...field,
+          replaces: { ref: entry.ref, version: entry.version, revision: entry.revision },
+        };
+      return field.replaces ? { id: field.id, name: field.name, place: field.place } : field;
+    });
+    const changed = fields.some((field, at) => {
+      const before = ask.fields[at]?.replaces;
+      const after = field.replaces;
+      return (
+        before?.ref !== after?.ref ||
+        before?.version !== after?.version ||
+        before?.revision !== after?.revision
+      );
+    });
     const next = { ...ask, fields };
     this.asks.put(next);
-    await this.raiseAsk(next, fields.length === ask.fields.length ? undefined : "stale");
+    await this.raiseAsk(next, changed ? "stale" : undefined);
   }
 
   /**
@@ -495,6 +504,7 @@ export class SecretAsks {
     values.clear();
     const kept: KeptSecret[] = [];
     const left: WaitingSecretAsk["fields"] = [];
+    let fields = ask.fields;
     let trouble: "locked" | CustodySetup | "recovery" | "unavailable" | "stale" | undefined;
     try {
       const owner = await this.host.ready(true).catch(() => undefined);
@@ -517,18 +527,27 @@ export class SecretAsks {
                 : "unavailable";
       } else {
         const metadata = await owner.protected.metadata();
-        const canReplace = ask.fields.map((field) => {
-          if (field.replaces) return field;
+        fields = ask.fields.map((field) => {
+          if (
+            field.replaces &&
+            metadata.some((entry) => entry.ref === field.replaces?.ref && entry.discoverable)
+          )
+            return field;
           const kept = sameNamed(metadata, field.name, field.place ?? "");
-          return kept
-            ? {
-                ...field,
-                replaces: { ref: kept.ref, version: kept.version, revision: kept.revision },
-              }
-            : field;
+          if (kept)
+            return {
+              ...field,
+              replaces: { ref: kept.ref, version: kept.version, revision: kept.revision },
+            };
+          return field.replaces ? { id: field.id, name: field.name, place: field.place } : field;
         });
-        if (canReplace.some((field, at) => field !== ask.fields[at])) {
-          const next: WaitingSecretAsk = { ...ask, fields: canReplace };
+        const replacesOther = fields.some((field, at) => {
+          const before = ask.fields[at]?.replaces;
+          const after = field.replaces;
+          return after !== undefined && (before === undefined || before.ref !== after.ref);
+        });
+        if (replacesOther) {
+          const next: WaitingSecretAsk = { ...ask, fields };
           this.asks.put(next);
           await this.raiseAsk(next, "stale", true);
           this.host.options.changed();
@@ -539,7 +558,7 @@ export class SecretAsks {
           ...namedSecrets(owner.protected.authority()),
           ...owner.protected.history().flatMap((item) => item.secrets),
         ];
-        for (const field of ask.fields) {
+        for (const field of fields) {
           if (trouble) {
             left.push(field);
             continue;
@@ -565,12 +584,11 @@ export class SecretAsks {
             });
             continue;
           }
+          const currentMetadata = await owner.protected.metadata().catch(() => undefined);
           if (!field.replaces) {
-            const current = sameNamed(
-              await owner.protected.metadata(),
-              field.name,
-              field.place ?? "",
-            );
+            const current = currentMetadata
+              ? sameNamed(currentMetadata, field.name, field.place ?? "")
+              : undefined;
             if (current) {
               trouble = "stale";
               left.push({
@@ -587,16 +605,40 @@ export class SecretAsks {
             left.push(field);
             continue;
           }
-          // What it replaces changed since the card asked: the card names its current version.
-          const current = (await owner.protected.metadata()).find(
+          const asNew = { id: field.id, name: field.name, place: field.place };
+          if (!currentMetadata) {
+            trouble = "unavailable";
+            left.push(field);
+            continue;
+          }
+          const current = currentMetadata.find(
             (entry) => entry.ref === field.replaces?.ref && entry.discoverable,
           );
+          const found = current
+            ? undefined
+            : sameNamed(currentMetadata, field.name, field.place ?? "");
           trouble = "stale";
-          if (current)
-            left.push({
-              ...field,
-              replaces: { ref: current.ref, version: current.version, revision: current.revision },
-            });
+          left.push(
+            current
+              ? {
+                  ...field,
+                  replaces: {
+                    ref: current.ref,
+                    version: current.version,
+                    revision: current.revision,
+                  },
+                }
+              : found
+                ? {
+                    ...asNew,
+                    replaces: {
+                      ref: found.ref,
+                      version: found.version,
+                      revision: found.revision,
+                    },
+                  }
+                : asNew,
+          );
         }
       }
     } catch {
@@ -610,9 +652,8 @@ export class SecretAsks {
       return { kept: true };
     }
     // What was kept stays kept; the card asks again only for the rest.
-    const remaining = kept.length || trouble === "stale" ? left : ask.fields;
+    const remaining = kept.length || trouble === "stale" ? left : fields;
     if (remaining.length === 0) {
-      // Everything it replaced is gone: nothing is left to ask for.
       this.endAsk(
         ask.key,
         kept.length

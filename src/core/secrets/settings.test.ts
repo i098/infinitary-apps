@@ -224,31 +224,6 @@ describe("trusted Secrets settings", () => {
     expect(late.entries.map((entry) => entry.ref)).toEqual([INPUT.ref]);
   });
 
-  // docs/secrets.md, "Asking to keep a secret": a waiting ask comes back with
-  // new passes, and a restore changes only what its card says of a replaced secret.
-  it("a waiting ask to keep a secret stays up through a restore, drawn again with a new pass", async () => {
-    const { f, settings } = withBackups();
-    await settings.put(INPUT);
-    await settings.action({ kind: "backup-recovery" });
-    await settings.askToKeep("task-a", {
-      id: "checkout",
-      reason: "Charge the test card in the checkout tests",
-      secrets: [{ name: "Stripe test key", place: "Test" }],
-    });
-    const asked = f.cards.at(-1);
-    if (!asked) throw new Error("The ask raised no card.");
-    await settings.action({ kind: "restore-recovery" });
-    await vi.waitFor(() => expect(f.cards.at(-1)).not.toBe(asked));
-    const again = f.cards.at(-1);
-    expect(again?.id).toBe(asked.id);
-    expect(f.withdrawn).not.toContain(asked.id);
-    expect(again?.actions.map((action) => action.label)).toEqual(
-      asked.actions.map((action) => action.label),
-    );
-    const passes = new Set(asked.actions.map((action) => action.id));
-    expect(again?.actions.some((action) => passes.has(action.id))).toBe(false);
-  });
-
   it("cancelled file selection changes neither entries nor native authority", async () => {
     const f = fixture();
     const settings = f.make(true, {

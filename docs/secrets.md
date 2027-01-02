@@ -719,6 +719,7 @@ and the card comes back with that field naming the version it replaces,
 so the kept secret is replaced only when the person presses Save again.
 Each new value is written in the same step that looks for its name and place again,
 so a secret saved while the Save runs is left alone and the card comes back naming it.
+A field whose replaced secret was forgotten before Save is saved as a new secret, and a restore that removed it makes it a new field on the card.
 The ask card and the bring card ask the same rule (`sameNamed`, `vault.ts`).
 A Save that cannot finish leaves the card up with new passes, and the window or phone that pressed it says why once, outside the card's body (a window above the body, the phone beside the card's buttons, kept through the card's new passes), while a card a restore changed says why above its rows: storage that needs recovery points to Settings, and a replaced secret that changed since the card asked names its current version.
 While storage is locked and the computer has an Unlock, Unlock is the card's one step: a warning heads the body saying storage is locked and what to do, Unlock takes Save's place and no field is drawn, so nobody types a value Save cannot keep.

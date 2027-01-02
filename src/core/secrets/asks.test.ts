@@ -413,6 +413,182 @@ describe("asking to keep a secret", () => {
     expect(f.keepOf().fields[0]?.replaces).toEqual({ ref: "meanwhile", version: 1 });
   });
 
+  it("saves a typed secret as new when the secret it would replace was forgotten before Save", async () => {
+    const f = fixture();
+    await f.settings.askToKeep("task-a", { id: "a", reason: "Tests", secrets: [STRIPE] });
+    const first = f.keepOf();
+    await f.settings.put({
+      ref: "stripe-test-key",
+      label: STRIPE.name,
+      value: "saved-while-waiting",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: STRIPE.place,
+    });
+    expect(
+      await f.settings.keep({ pass: first.pass, values: [{ field: "s1", value: VALUE }] }),
+    ).toEqual({ kept: false, words: SECRET_ASK_CARD_WORDS.stale });
+    const owner = await f.settings.ready(true);
+    if (!owner) throw new Error("Secrets did not open.");
+    const saved = (await f.settings.view()).entries.find((one) => one.ref === "stripe-test-key");
+    expect(
+      await owner.protected.forgetSecret("stripe-test-key", saved?.version, saved?.revision),
+    ).toBe(true);
+    const shown = f.keepOf();
+    expect(shown.fields[0]?.replaces).toEqual({ ref: "stripe-test-key", version: 1 });
+    expect(
+      await f.settings.keep({ pass: shown.pass, values: [{ field: "s1", value: VALUE }] }),
+    ).toEqual({ kept: true });
+    expect(f.heard.at(-1)?.ended).toEqual({
+      ask: "a",
+      state: "kept",
+      secrets: [{ ref: expect.any(String), name: STRIPE.name, place: STRIPE.place, version: 1 }],
+    });
+    expect(
+      (await f.settings.view()).entries.filter((one) => one.label === STRIPE.name),
+    ).toMatchObject([{ label: STRIPE.name, environment: STRIPE.place, version: 1 }]);
+  });
+
+  it("shows Replace for a secret added again after the found one was forgotten", async () => {
+    const f = fixture();
+    await f.settings.askToKeep("task-a", { id: "a", reason: "Tests", secrets: [STRIPE] });
+    const first = f.keepOf();
+    await f.settings.put({
+      ref: "stripe-test-key",
+      label: STRIPE.name,
+      value: "saved-while-waiting",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: STRIPE.place,
+    });
+    expect(
+      await f.settings.keep({ pass: first.pass, values: [{ field: "s1", value: VALUE }] }),
+    ).toEqual({ kept: false, words: SECRET_ASK_CARD_WORDS.stale });
+    const owner = await f.settings.ready(true);
+    if (!owner) throw new Error("Secrets did not open.");
+    const saved = (await f.settings.view()).entries.find((one) => one.ref === "stripe-test-key");
+    expect(
+      await owner.protected.forgetSecret("stripe-test-key", saved?.version, saved?.revision),
+    ).toBe(true);
+    await f.settings.put({
+      label: STRIPE.name,
+      value: "added-again",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: STRIPE.place,
+    });
+    const again = (await f.settings.view()).entries.find((one) => one.label === STRIPE.name);
+    expect(again).toMatchObject({ label: STRIPE.name, version: 1 });
+    expect(
+      await f.settings.keep({ pass: f.keepOf().pass, values: [{ field: "s1", value: VALUE }] }),
+    ).toEqual({ kept: false, words: SECRET_ASK_CARD_WORDS.stale });
+    expect(f.heard).toEqual([]);
+    const shown = f.keepOf();
+    expect(shown.fields[0]?.replaces).toEqual({ ref: again?.ref, version: 1 });
+    expect(
+      await f.settings.keep({ pass: shown.pass, values: [{ field: "s1", value: VALUE }] }),
+    ).toEqual({ kept: true });
+    expect(f.heard.at(-1)?.ended).toEqual({
+      ask: "a",
+      state: "kept",
+      secrets: [{ ref: again?.ref, name: STRIPE.name, place: STRIPE.place, version: 2 }],
+    });
+  });
+
+  it("keeps both typed secrets when one replacement was forgotten before Save", async () => {
+    const f = fixture();
+    await f.settings.askToKeep("task-a", {
+      id: "a",
+      reason: "Tests",
+      secrets: [STRIPE, { name: "Webhook secret" }],
+    });
+    const first = f.keepOf();
+    await f.settings.put({
+      ref: "webhook-kept",
+      label: "Webhook secret",
+      value: "whsec_saved_meanwhile",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: "",
+    });
+    const values = [
+      { field: "s1", value: VALUE },
+      { field: "s2", value: "whsec_typed" },
+    ];
+    expect(await f.settings.keep({ pass: first.pass, values })).toEqual({
+      kept: false,
+      words: SECRET_ASK_CARD_WORDS.stale,
+    });
+    const owner = await f.settings.ready(true);
+    if (!owner) throw new Error("Secrets did not open.");
+    const saved = (await f.settings.view()).entries.find((one) => one.ref === "webhook-kept");
+    expect(
+      await owner.protected.forgetSecret("webhook-kept", saved?.version, saved?.revision),
+    ).toBe(true);
+    const shown = f.keepOf();
+    expect(shown.fields.map((field) => [field.id, field.replaces?.ref])).toEqual([
+      ["s1", undefined],
+      ["s2", "webhook-kept"],
+    ]);
+    expect(await f.settings.keep({ pass: shown.pass, values })).toEqual({ kept: true });
+    expect(f.heard.at(-1)?.ended).toEqual({
+      ask: "a",
+      state: "kept",
+      secrets: [
+        { ref: expect.any(String), name: STRIPE.name, place: STRIPE.place, version: 1 },
+        { ref: expect.any(String), name: "Webhook secret", place: "", version: 1 },
+      ],
+    });
+    const kept = (await f.settings.view()).entries;
+    expect(kept.filter((one) => one.label === STRIPE.name)).toHaveLength(1);
+    expect(kept.filter((one) => one.label === "Webhook secret")).toMatchObject([{ version: 1 }]);
+  });
+
+  it("leaves a field on the card when a failed write cannot read Secrets again", async () => {
+    const f = fixture();
+    await f.settings.askToKeep("task-a", {
+      id: "a",
+      reason: "Tests",
+      secrets: [STRIPE, { name: "Webhook secret" }],
+    });
+    const keep = f.keepOf();
+    const owner = await f.settings.ready(true);
+    if (!owner) throw new Error("Secrets did not open.");
+    const realPut = owner.protected.putSecret.bind(owner.protected);
+    let writes = 0;
+    let unreadable = false;
+    vi.spyOn(owner.protected, "putSecret").mockImplementation(async (...args) => {
+      writes += 1;
+      if (writes === 2) {
+        unreadable = true;
+        throw new Error("Write failed.");
+      }
+      return realPut(...args);
+    });
+    const readMetadata = owner.protected.metadata.bind(owner.protected);
+    vi.spyOn(owner.protected, "metadata").mockImplementation(async () => {
+      if (unreadable) {
+        unreadable = false;
+        throw new Error("Metadata unreadable.");
+      }
+      return readMetadata();
+    });
+    expect(
+      await f.settings.keep({
+        pass: keep.pass,
+        values: [
+          { field: "s1", value: VALUE },
+          { field: "s2", value: "whsec_typed" },
+        ],
+      }),
+    ).toEqual({ kept: false, words: SECRET_ASK_CARD_WORDS.unavailable });
+    expect(f.keepOf().fields.map((field) => field.id)).toEqual(["s2"]);
+    expect(f.heard).toEqual([]);
+    expect(
+      (await f.settings.view()).entries.filter((one) => one.label === STRIPE.name),
+    ).toMatchObject([{ ref: expect.any(String), version: 1 }]);
+  });
+
   it("keeps one secret when two typed cards of one name are saved together", async () => {
     const f = fixture();
     await f.settings.askToKeep("task-a", { id: "a", reason: "Tests", secrets: [STRIPE] });
